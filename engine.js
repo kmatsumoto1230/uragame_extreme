@@ -25,7 +25,7 @@
     G7:        { name: 'ゴールド7', rate: 1.0, min: 1, short: '隣のコマと、それにつながる同じ柄をまとめて7に変えて消す' },
     X:         { name: 'ななめロケット', rate: 0.35, min: 0, short: '斜め4方向にロケットが飛んで、線上のコマを盤の端まで全部消す' },
     BOOK:      { name: 'おそろいスプレー', rate: 0.35, min: 0, short: '1点とって、近くのひとりぼっちのコマを上限の数まで、隣とおそろいの柄に塗りかえ、もう1回めくれる' },
-    CHEST:     { name: 'たからばこ', rate: 0.45, min: 0, short: '1点とって、アイテムを1つストック（持っていれば上書き）' },
+    CHEST:     { name: 'たからばこ', rate: 0.75, min: 0, short: '1点とって、アイテムを1つストック（持っていれば上書き）' },
     BOMB:      { name: 'ばくだん', rate: 0.3, min: 0, short: 'まわり8マス（3×3）を吹き飛ばす。吹き飛んだうらコマはこなごなで隠れ直さない（ゴールド7が0個になるときだけ1個隠れ直す）' },
     ROOK:      { name: 'じゅうじロケット', rate: 0.25, min: 0, short: '上下左右にロケットが飛んで、縦と横の線上のコマを全部消す' },
     RAINBOW:   { name: 'ばけばけにじ', rate: 0.35, min: 0, short: 'どの柄にもなれる。隣でいちばん大きくつながる柄になって消える' },
@@ -128,6 +128,7 @@
 
   // ---------- 盤面 ----------
   const STEAL_OTHERS = 0.75;
+  const CROWD_BASE = 5, CROWD_FREE = ['G7', 'CHEST', 'BIGBOMB'];
   // コンボボーナス：n回目のコンボの上乗せは n の1.5乗を四捨五入（+1, +3, +5, +8, +11, +15, +19, +23, +27, +32…）。自然数より大きく、平方数より小さい
   const comboBonusPts = (n) => Math.round(Math.pow(n, 1.5));
   const RAINBOW7_RATE = 0.01, RAINBOW7_MIN_TILES = 10;
@@ -139,10 +140,14 @@
     // 切り札にどろぼうネコがあるラウンドは、盗むストックが生まれやすいように、たからばこを2倍（最低2個）にして、
     // ゴールド7とたからばこ以外のうらコマを3/4に減らす（パワーデカばくだんの数は変えない）
     const steal = !!cfg.stealBoost;
+    // 種類が多いほど1種類あたりを減らして、全体の量が増えすぎないようにする（ゴールド7・たからばこ・パワーデカばくだんは除く）。
+    // 「ほかのうらコマ」が5種類までならそのまま、それより多いときは √(5÷種類数) 倍（11種類のわいわいで約0.75倍、全種類で約0.56倍）
+    const others = SPECIAL_KEYS.filter((k) => cfg.specials[k] && !CROWD_FREE.includes(k) && !(k === 'KOZUCHI' && !cfg.comboBonus)).length;
+    const crowd = Math.min(1, Math.sqrt(CROWD_BASE / Math.max(1, others)));
     for (const k of SPECIAL_KEYS) {
       if (!cfg.specials[k] && !(steal && k === 'CHEST')) continue;
       if (k === 'KOZUCHI' && !cfg.comboBonus) continue; // うちでのこづちはコンボボーナスがオンのときだけ出る
-      const exp = SPECIALS[k].rate * f * (steal ? (k === 'CHEST' ? 2 : k === 'G7' ? 1 : STEAL_OTHERS) : 1);
+      const exp = SPECIALS[k].rate * f * (CROWD_FREE.includes(k) ? 1 : crowd) * (steal ? (k === 'CHEST' ? 2 : k === 'G7' ? 1 : STEAL_OTHERS) : 1);
       let n = Math.floor(exp);
       if (rng() < exp - n) n++;
       if (steal && k === 'CHEST') n = Math.max(2, n);
