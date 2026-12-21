@@ -82,7 +82,7 @@
     pth('M50 8 L84 50 L50 92 L16 50 Z', '#1e88e5'),
     S(`<g fill="#2e7d32"><circle cx="50" cy="30" r="17"/><circle cx="30" cy="57" r="17"/><circle cx="70" cy="57" r="17"/><path d="M45 55 L38 90 H62 L55 55 Z"/><circle cx="50" cy="52" r="10"/></g>`),
     pth('M50 8 L61 38 L93 38 L67 57 L77 89 L50 70 L23 89 L33 57 L7 38 L39 38 Z', '#f9a825'),
-    pth('M62 10 A40 40 0 1 0 62 90 A32 32 0 1 1 62 10 Z', '#6a1b9a'),
+    pth('M70 13 A38 38 0 1 0 70 87 A44 44 0 0 1 70 13 Z', '#6a1b9a'), // 三日月（円弧の半径が弦の半分より小さいと端末ごとに形が崩れるので、どちらの弧も十分な半径にする）
     S(`<g fill="#00897b"><ellipse cx="36" cy="76" rx="15" ry="11" transform="rotate(-20 36 76)"/><rect x="45" y="14" width="7" height="62"/><path d="M52 14 C62 22 78 26 76 46 C72 36 62 32 52 32 Z"/></g>`),
     S(`<g fill="#d81b60">${[0, 72, 144, 216, 288].map((r) => `<ellipse cx="50" cy="28" rx="13" ry="20" transform="rotate(${r} 50 52)"/>`).join('')}</g><circle cx="50" cy="52" r="11" fill="#ffd54f"/>`),
   ];
