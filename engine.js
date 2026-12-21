@@ -35,7 +35,7 @@
     COPY:      { name: 'ものまねオウム', rate: 0.25, min: 0, short: 'となりでいちばん大きくつながる柄をまねして、自分と上下左右をその柄にし、つながった塊ごと消す' },
     BIGBOMB:   { name: 'パワーデカばくだん', rate: 0, fixedCount: true, min: 0, short: 'まわり5×5を吹き飛ばす。吹き飛んだうらコマはこなごなで隠れ直さない（ゴールド7が0個になるときだけ1個隠れ直す）。数は盤の広さで決まり、横12×縦8より小さい盤には出ない' },
     METEOR:    { name: 'いんせき', rate: 0.25, min: 0, short: 'めくった場所から真下へ落ちて、下のコマを全部消す。いちばん下で3×3の爆発（下の段なので2×3）。巻き込んだうらコマはこなごなで隠れ直さない（ゴールド7が0個になるときだけ1個隠れ直す）' },
-    GHOST:     { name: 'いたずらおばけ', rate: 0.25, min: 0, short: '1点とって、相手にとりつく。相手が次の番に取った点は、ぜんぶ自分のものになる（ひとりモードでは1点だけ）' },
+    GHOST:     { name: 'いたずらおばけ', rate: 0.25, min: 0, short: '1点とって、相手にとりつく。相手が次の番に取った点は、ぜんぶ自分のものになる。ただし5%の確率できまぐれを起こして、めくった本人にとりつき、本人の次の番の点がぜんぶ相手のものになる（ひとりモードでは1点だけ）' },
     NAMAZU:    { name: 'ぐらぐらナマズ', rate: 0.2, min: 0, short: '1点とって、盤をぐらぐらゆらす。高い列のてっぺんのコマが低い列へ落ちてきて、どの列も高さの差が1以内になるまで平らにならされる。動いたコマは、わかっていた裏もわからなくなる' },
     FUJIN:     { name: 'びゅうびゅう風神', rate: 0.2, min: 0, short: '1点とって、右から突風をふかせる。右のほうの列のコマが吹き飛ばされて、左の列から順に盤の高さいっぱいまで積まれ、盤が左に寄って縦長になる。動いたコマは、わかっていた裏もわからなくなる' },
     SNAKE:     { name: 'コマへび', rate: 0.3, min: 0, short: 'めくった場所から、来た道を戻らずにくねくね進んでコマを食べる。おそろいスプレーの上限の数までは必ず食べ、そのあとは上限の3倍まで、1個ごとに80%・64%・51%…と確率を下げながら食べ続ける' },
@@ -125,6 +125,7 @@
 
   // ---------- 盤面 ----------
   const STEAL_OTHERS = 0.75;
+  const GHOST_BACKFIRE = 0.05; // いたずらおばけが「きまぐれ」で、めくった本人にとりつく確率
   const SNAKE_DECAY = 0.8, SNAKE_MAX_MUL = 3; // コマへび：上限を超えた n 個目を食べる確率は 0.8^n、最大で上限の3倍
   function specialCounts(cfg, rng, area) {
     const f = area / 48 * (cfg.density == null ? 1 : cfg.density);
@@ -645,7 +646,7 @@
     const m = {
       cfg, seed, rng: mulberry32(seed), round: 0, solo: !!(opts && opts.solo),
       players: players.map((p, i) => ({ name: p.name, type: p.type || 'human', level: p.level || 'normal', wins: 0, score: 0, movesLeft: 0, stock: null, trump: null, trumpUsed: false, idx: i })),
-      turn: 0, flags: {}, cursed: [false, false], inBonus: false, over: false, matchOver: false, history: [], log: [],
+      turn: 0, flags: {}, cursed: [false, false], cursedNext: [false, false], inBonus: false, over: false, matchOver: false, history: [], log: [],
     };
     return m;
   }
@@ -683,7 +684,7 @@
     else if (rule === 'loser' && lastH && lastH.winner != null) m.turn = 1 - lastH.winner; // 前のラウンドの負けた側が先手
     else m.turn = 1 - m.roundFirst; // 交互（「負けた側」で引き分けのときも交互）
     m.roundFirst = m.turn;
-    m.cursed = [false, false];
+    m.cursed = [false, false]; m.cursedNext = [false, false];
     m.flags = { again: false, lucky7: false, double: false };
     m.inBonus = false; m.over = false; m.flips = 0; m.turnsTaken = 0;
     m.lastScorer = null;
@@ -788,6 +789,11 @@
     return delta;
   }
 
+  // きまぐれおばけ：自分にとりついた人の「次の番」が始まるところで、とりつきを有効にする
+  function startTurnHaunt(m) {
+    const q = m.turn;
+    if (m.cursedNext && m.cursedNext[q]) { m.cursedNext[q] = false; m.cursed[q] = true; }
+  }
   function playFlip(m, x, y) {
     if (m.over) return null;
     const st = m.state; const p = cur(m);
@@ -825,9 +831,16 @@
     if (r.item) p.stock = r.item;
     const out = { events: r.events, points: pts, delta, notes, result: r, player: p.idx, bonusNext: false };
     if (r.special === 'GHOST' && !m.solo && opp(m)) {
-      // とりつき：相手の次の番（ボーナスの手も含む）に取った点を横取りする
-      m.cursed[opp(m).idx] = true;
-      r.events.push({ type: 'haunt', from: p.idx, to: opp(m).idx });
+      if (st.rng() < GHOST_BACKFIRE) {
+        // きまぐれ：めくった本人にとりつく。本人の「次の番」（ボーナスの手も含む）に取った点が相手のものになる
+        m.cursedNext[p.idx] = true;
+        r.events.push({ type: 'haunt', from: p.idx, to: p.idx, self: true });
+        out.ghostBackfire = true;
+      } else {
+        // とりつき：相手の次の番（ボーナスの手も含む）に取った点を横取りする
+        m.cursed[opp(m).idx] = true;
+        r.events.push({ type: 'haunt', from: p.idx, to: opp(m).idx });
+      }
     }
     m.trace.push({ t: 'flip', p: p.idx, x, y, pts: delta, special: r.special || null });
     // 手番の処理
@@ -849,6 +862,7 @@
       if (!m.solo) {
         const o = opp(m);
         if (o && o.movesLeft > 0) m.turn = 1 - m.turn;
+        startTurnHaunt(m);
       }
     }
     // うらコマが盤になく、誰も消せない並び（1個だけ残った場合を含む）になったら、手数を残してもラウンド終了
@@ -870,6 +884,7 @@
     const out = { events: [{ type: 'timeout' }], points: 0, player: p.idx };
     const o = opp(m);
     if (o && o.movesLeft > 0) m.turn = 1 - m.turn;
+    startTurnHaunt(m);
     if (m.players.every((q) => q.movesLeft <= 0)) endRound(m, out);
     return out;
   }
@@ -907,7 +922,7 @@
     return out;
   }
 
-  const SPECIAL_BONUS = { CHEST: 2.5, HOURGLASS: 2.5, SKULL: -3, BOOK: 5, GHOST: 3 };
+  const SPECIAL_BONUS = { CHEST: 2.5, HOURGLASS: 2.5, SKULL: -3, BOOK: 5, GHOST: 2.6 }; // おばけは5%で自分にとりつくぶん少し下げる
   const quietRng = () => 0.37;
 
   // 盤全体の「同じ柄のつながり」に番号を振る（CPUの計算を速くするため。大きな盤でも1回 O(マス数)）

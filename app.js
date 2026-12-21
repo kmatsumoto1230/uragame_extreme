@@ -523,7 +523,12 @@
       const sx = br.left + Math.min(bx0, br.width / 2), sy = br.top + Math.min(by0, br.height / 2);
       try { await g.animate([{ transform: `translate(${sx - 30}px,${sy - 30}px) scale(.5)`, opacity: 0 }, { transform: `translate(${sx - 30}px,${sy - 50}px) scale(1.2)`, opacity: 1, offset: 0.3 }, { transform: `translate(${b.left + b.width / 2 - 30}px,${b.top + 4}px) scale(.8)`, opacity: 1 }], { duration: 900 * A(), easing: 'ease-in-out', fill: 'forwards' }).finished; } catch (err) { /* noop */ }
       g.remove(); updateHud();
-      popup(`${M.players[e.to].name} にとりついた…`, ...boardCenter(), 'small', 1200);
+      if (e.self) {
+        // きまぐれ：めくった本人にとりついた
+        if (toEl) toEl.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-3deg)' }, { transform: 'rotate(3deg)' }, { transform: 'rotate(0)' }], { duration: 500 * A() });
+        popup(`おばけのきまぐれ！ ${M.players[e.to].name} 自身にとりついた… 次の番の点は ${M.players[1 - e.to].name} のものに`, ...boardCenter(), 'bad', 2200);
+        await sleep(700);
+      } else popup(`${M.players[e.to].name} にとりついた…`, ...boardCenter(), 'small', 1200);
       await sleep(200);
     },
     async ghostSteal(e) {
@@ -925,6 +930,7 @@
         const flags = [];
         if (cp === p && !M.over) { if (M.flags.double) flags.push('×2'); if (M.flags.lucky7) flags.push('7よびこみ'); if (M.flags.again) flags.push('2どめくり'); if (M.inBonus) flags.push('もう1回！'); }
         if (!M.over && M.cursed && M.cursed[i]) flags.push('おばけ付き');
+        else if (!M.over && M.cursedNext && M.cursedNext[i]) flags.push('次の番おばけ付き');
         fl.style.display = flags.length ? '' : 'none'; fl.textContent = flags.join(' ');
       }
       const sl = $('#sl' + i);
@@ -1067,7 +1073,7 @@
     }
     const lost = res.lost && res.lost.length ? `  巻き込み: ${res.lost.map((l) => vname(l.sp) + (l.gone ? '(消滅)' : '(隠れ直し)')).join('・')}` : '';
     const steal = res.events.find((e) => e.type === 'ghostSteal');
-    const pts = M.solo ? '' : ` ${r.delta >= 0 ? '+' : ''}${r.delta}${r.notes.length ? '(' + r.notes.join('・') + ')' : ''}${steal ? `→おばけが${steal.to + 1}Pへ横取り` : ''}`;
+    const pts = M.solo ? '' : ` ${r.delta >= 0 ? '+' : ''}${r.delta}${r.notes.length ? '(' + r.notes.join('・') + ')' : ''}${steal ? `→おばけが${steal.to + 1}Pへ横取り` : ''}${r.ghostBackfire ? '  おばけのきまぐれ：自分にとりついた（次の自分の番の点は相手へ）' : ''}`;
     logLine(`${logNo}. ${who}${at(x, y)} ${vname(before)}を裏返し ${what}${pts}${lost}  [${scoreStr()}]`);
   }
   function logItem(pIdx, it, slot, targets, res) {
@@ -1369,7 +1375,14 @@
         busy = true; await sleep(550); if (tok === runToken) roundEnd(); return;
       }
     }
-    if (!isCpu) { busy = false; updateHud(); startTimer(); if (S.hint) showEvals(Ura.allEvals(M.state, false, true)); }
+    if (!isCpu) {
+      busy = false; updateHud(); startTimer(); if (S.hint) showEvals(Ura.allEvals(M.state, false, true));
+      // アイテムを使っても手番は続く。「もう1回！」と同じように、盤の上に大きく「つづけてどうぞ！」と出す
+      if (!M.over) {
+        popup('つづけてどうぞ！', ...boardCenter(), 'gold', 1200); sfx.item();
+        msg(`まだ <b>${escapeHtml(p.name)}</b> の番です。めくるコマを選んでください`);
+      }
+    }
   }
 
   // ---------- 入力 ----------
