@@ -377,3 +377,8 @@ body.phoneLegend #legend .lghead button { padding: 4px 10px; font-size: 13px; }
 :root[data-theme="light"] .lg { border-bottom-color: rgba(16,42,61,.12); }
 :root[data-theme="light"] .row select, :root[data-theme="light"] .row input[type=text], :root[data-theme="light"] .row input[type=number], :root[data-theme="light"] .mode select { background: #ffffff; color: var(--text); border-color: rgba(16,42,61,.25); }
 :root[data-theme="light"] .tbl td, :root[data-theme="light"] .tbl th { border-bottom-color: rgba(16,42,61,.1); }
+
+/* 重ね画面（タイトル・設定など）：スマホでは「画面の高さ」(vh) がツールバーの分だけ実際の見える高さより大きく、
+   中央寄せした画面の上の端が画面の外に出てしまっていた。見える高さ (dvh) に収め、収まらないときは上から並べて重ね画面ごとスクロールできるようにする */
+#overlay { align-items: flex-start; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 10px 0; }
+#overlay .dlg { margin: auto; max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
