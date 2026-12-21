@@ -3,8 +3,8 @@
   'use strict';
   const $ = (q) => document.querySelector(q);
   const LS_SET = 'uragame.settings.v1', LS_REC = 'uragame.records.v1';
-  const SIZES = [[5, 4], [6, 5], [8, 6], [9, 7], [10, 8], [12, 9], [14, 10], [16, 12], [24, 18], [40, 30], [60, 40], [100, 60],
-    [4, 5], [5, 6], [6, 8], [7, 9], [8, 10], [9, 12], [10, 14], [12, 16], [18, 24], [30, 40]]; // 後半は縦長（スマホの縦画面向け）
+  const SIZES = [[5, 4], [6, 5], [8, 6], [9, 7], [10, 8], [12, 9], [14, 10], [16, 12], [20, 16], [24, 18], [40, 30], [60, 40], [100, 60],
+    [4, 5], [5, 6], [6, 8], [7, 9], [8, 10], [9, 12], [10, 14], [12, 16], [16, 20], [18, 24], [30, 40]]; // 後半は縦長（スマホの縦画面向け）
   // スマホの縦画面など、縦に長い画面か
   const isPortrait = () => window.innerHeight > window.innerWidth * 1.15;
   const CANVAS_MIN = 400; // マス数がこれを超える盤は canvas で描く（大量のHTML要素を作らない）
@@ -1603,6 +1603,17 @@
   function closeToGame() { hideOverlay(); if (paused) { paused = false; nextTurnResume(); } }
   function closeSub() { if (M && !M.over) closeToGame(); else showTitle(); }
 
+  // タイトルに並べるCPUの強さ（ふだんの5段階を先に、原作ふうはあとに）
+  function titleLevelKeys() { const main = ['weak', 'normal', 'strong', 'expert', 'cheat'].filter((k) => LEVELS[k]); return main.concat(Object.keys(LEVELS).filter((k) => !main.includes(k))); }
+  // タイトルの盤の大きさの選択肢（縦長の画面なら縦長の盤を先に出して「おすすめ」と書く）
+  function titleSizeOptions() {
+    const land = SIZES.filter(([w, h]) => w >= h), port = SIZES.filter(([w, h]) => w < h);
+    const opt = ([w, h]) => `<option value="${w}x${h}" ${S.w === w && S.h === h ? 'selected' : ''}>横${w}×縦${h}（${w * h}マス）</option>`;
+    const cur = SIZES.some(([w, h]) => w === S.w && h === S.h) ? '' : `<option value="${S.w}x${S.h}" selected>横${S.w}×縦${S.h}（いまの設定）</option>`;
+    const g1 = `<optgroup label="横長${isPortrait() ? '' : '（この画面におすすめ）'}">${land.map(opt).join('')}</optgroup>`;
+    const g2 = `<optgroup label="縦長${isPortrait() ? '（この画面におすすめ）' : '（スマホの縦画面向け）'}">${port.map(opt).join('')}</optgroup>`;
+    return cur + (isPortrait() ? g2 + g1 : g1 + g2);
+  }
   function showTitle() {
     if (M && !M.over && !paused) paused = true;
     runToken++; stopTimer(); busy = true; cancelTargeting();
@@ -1615,8 +1626,10 @@
         <div class="pg"><span class="pgl">自分で決める</span><span class="presets"><button class="preset ${S.preset === 'custom' ? 'on' : ''}" data-p="custom">カスタム（設定どおり）</button>${PRESETS.classic ? `<button class="preset ${S.preset === 'classic' ? 'on' : ''}" data-p="classic" title="${PRESETS.classic.desc}">${PRESETS.classic.label}</button>` : ''}</span></div></div>
       <p class="note" style="text-align:center" id="tDesc">${S.preset === 'custom' || !PRESETS[S.preset] ? '設定画面の内容で遊びます' : PRESETS[S.preset].desc}</p>
       ${isPortrait() && S.w > S.h ? `<div class="tallTip">縦長の画面なので、盤も縦長（横${S.h}×縦${S.w}）にするとコマが大きく見えます <button class="btn sub" id="tTall">縦長にする</button></div>` : ''}
+      <div class="titleTile"><div class="ttl">CPUの強さ</div><div class="lvBtns" id="tLvBtns">${titleLevelKeys().map((k) => `<button class="lvBtn ${S.cpuLevel === k ? 'on' : ''}${k.startsWith('sfc') ? ' sfc' : ''}" data-lv="${k}" aria-pressed="${S.cpuLevel === k}">${LEVELS[k].replace(/（.*/, '')}</button>`).join('')}</div></div>
+      <div class="titleTile"><div class="ttl">盤の大きさ</div><select id="tSize" class="bigSel">${titleSizeOptions()}</select></div>
       <div class="modes">
-        <div class="mode" role="button" tabindex="0" data-m="cpu"><b>CPUと対戦</b><span>強さ：<select id="tLv">${Object.entries(LEVELS).map(([k, v]) => `<option value="${k}" ${S.cpuLevel === k ? 'selected' : ''}>${v}</option>`).join('')}</select></span></div>
+        <div class="mode" role="button" tabindex="0" data-m="cpu"><b>CPUと対戦</b><span>強さ：<span id="tLvName">${LEVELS[S.cpuLevel] || ''}</span>（上で選べます）</span></div>
         <div class="mode" role="button" tabindex="0" data-m="pvp"><b>ふたりで対戦</b><span>1台を交互に。カーソルの色で手番がわかります</span></div>
         <div class="mode" role="button" tabindex="0" data-m="solo"><b>ひとりで全消し</b><span>全部消すまでの手数を競う。ベストは保存されます${S.daily ? '（今日の盤面）' : ''}</span></div>
         <div class="mode" role="button" tabindex="0" data-m="watch"><b>CPU同士を観戦</b><span>左：<select id="tLv1">${Object.entries(LEVELS).map(([k, v]) => `<option value="${k}" ${S.cpuLevel1 === k ? 'selected' : ''}>${v.replace(/（.*/, '')}</option>`).join('')}</select> 右はCPUの強さ</span></div>
@@ -1631,7 +1644,15 @@
     document.querySelectorAll('.preset').forEach((b) => b.onclick = () => {
       const k = b.dataset.p; S.preset = k; if (PRESETS[k]) PRESETS[k].apply(S); saveSettings(); showTitle();
     });
-    ['tLv', 'tLv1'].forEach((id) => { const el = $('#' + id); el.onclick = (e) => e.stopPropagation(); el.onchange = () => { S[id === 'tLv' ? 'cpuLevel' : 'cpuLevel1'] = el.value; saveSettings(); }; });
+    ['tLv1'].forEach((id) => { const el = $('#' + id); el.onclick = (e) => e.stopPropagation(); el.onchange = () => { S.cpuLevel1 = el.value; saveSettings(); }; });
+    // CPUの強さ：ボタンをどれか1つ押して選ぶ
+    document.querySelectorAll('#tLvBtns .lvBtn').forEach((b) => b.onclick = () => {
+      S.cpuLevel = b.dataset.lv; saveSettings();
+      document.querySelectorAll('#tLvBtns .lvBtn').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+      $('#tLvName').textContent = LEVELS[S.cpuLevel];
+    });
+    // 盤の大きさ：設定画面に入らずに選べる（選ぶとプリセットは「カスタム」になる）
+    $('#tSize').onchange = (e) => { const [w, h] = e.target.value.split('x').map(Number); S.w = w; S.h = h; S.preset = 'custom'; saveSettings(); showTitle(); };
     document.querySelectorAll('.mode').forEach((b) => { const go = (e) => { if (e.target.closest('select')) return; S.mode = b.dataset.m; saveSettings(); startMatch(); }; b.onclick = go; b.onkeydown = (e) => { if (e.key === 'Enter') go(e); }; });
     $('#tSet').onclick = () => showSettings(showTitle); $('#tRule').onclick = () => showRules(showTitle); $('#tRec').onclick = () => showRecords(showTitle);
     if ($('#tBack')) $('#tBack').onclick = closeToGame;
