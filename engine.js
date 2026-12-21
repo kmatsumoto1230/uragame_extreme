@@ -285,9 +285,10 @@
       res.matched = true;
       res.points += ids.length;
       res.removed += ids.length;
+      const before = st.cfg.cascade ? { comp: compOf(st), pos: posMap(st) } : null;
       removeIds(st, ids);
       ev.push(settleEv(st));
-      if (st.cfg.cascade) doCascade(st, res);
+      if (st.cfg.cascade) doCascade(st, res, before);
     } else {
       ev.push({ type: 'nomatch', id: t.id });
     }
@@ -322,20 +323,32 @@
   }
 
   // 連鎖：落ちたあと、3つ以上つながった柄が自動で消える（追加ルール）
-  function doCascade(st, res) {
-    for (let step = 1; step < 20; step++) {
+  // 連鎖（追加ルール）：消えたあとに「落ちてきたコマ」を含む、新しくできた3つ以上のつながりだけが消える。
+  // 落ちていない遠くのつながりや、もとからあった塊（列が左に寄っただけのものも含む）は消さない。連鎖は2段目まで
+  function compOf(st) { const m = new Map(); let c = 0; const seen = new Set(); forEachTile(st, (t, x, y) => { if (seen.has(t.id)) return; for (const [gx, gy] of groupAt(st, x, y)) { const u = getT(st, gx, gy); seen.add(u.id); m.set(u.id, c); } c++; }); return m; }
+  const CASCADE_MAX = 2;
+  function doCascade(st, res, before) {
+    let prevComp = before.comp, prevPos = before.pos;
+    for (let step = 1; step <= CASCADE_MAX; step++) {
+      const fell = new Set();
+      forEachTile(st, (t, x, y) => { const p = prevPos.get(t.id); if (p && y < p.y) fell.add(t.id); });
+      if (!fell.size) break;
       const seen = new Set(); let all = [];
       forEachTile(st, (t, x, y) => {
         if (seen.has(t.id)) return;
-        const g = groupAt(st, x, y);
-        g.forEach(([gx, gy]) => seen.add(getT(st, gx, gy).id));
-        if (g.length >= 3) all = all.concat(g.map(([gx, gy]) => getT(st, gx, gy).id));
+        const ids = groupAt(st, x, y).map(([gx, gy]) => getT(st, gx, gy).id);
+        ids.forEach((id) => seen.add(id));
+        if (ids.length < 3 || !ids.some((id) => fell.has(id))) return;
+        const c0 = prevComp.get(ids[0]);
+        if (ids.every((id) => prevComp.get(id) === c0)) return; // 消える前から同じ塊だった
+        all = all.concat(ids);
       });
       if (!all.length) break;
       // 連鎖は消えた数 × 段数の半分を加点
       const pts = Math.ceil(all.length * (1 + step) / 2);
       res.events.push({ type: 'cascade', ids: all, step, points: pts });
       res.points += pts; res.removed += all.length;
+      prevComp = compOf(st); prevPos = posMap(st);
       removeIds(st, all);
       res.events.push(settleEv(st));
     }

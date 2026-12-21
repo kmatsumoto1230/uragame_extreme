@@ -36,10 +36,10 @@
   const PRESETS = {
     stdL: mkPreset('スタンダード', '横8×縦6・5種類・うらコマは少なめ（ゴールド7・たからばこ・ばくだん・にじ）・切り札なし', [8, 6], 5, SP_STD, 'low', 'NONE'),
     waiL: mkPreset('わいわい', '横10×縦8・6種類・うらコマ11種類・切り札あり（ふたりおそろい）', [10, 8], 6, SP_WAI, 'normal', 'RANDOM_SAME'),
-    hachaL: mkPreset('はちゃめちゃ', '横14×縦10・6種類・うらコマ全種類を多めに・切り札あり（ふたりおそろい）・連鎖とコンボあり', [14, 10], 6, 'ALL', 'high', 'RANDOM_SAME', { cascade: true, comboBonus: true, lastTurnDouble: true }),
+    hachaL: mkPreset('はちゃめちゃ', '横14×縦10・6種類・うらコマ全種類を多めに・切り札あり（ふたりおそろい）・コンボとラスト2倍あり', [14, 10], 6, 'ALL', 'high', 'RANDOM_SAME', { comboBonus: true, lastTurnDouble: true }),
     stdP: mkPreset('スタンダード', '横6×縦8・5種類・うらコマは少なめ（ゴールド7・たからばこ・ばくだん・にじ）・切り札なし', [6, 8], 5, SP_STD, 'low', 'NONE'),
     waiP: mkPreset('わいわい', '横8×縦10・6種類・うらコマ11種類・切り札あり（ふたりおそろい）', [8, 10], 6, SP_WAI, 'normal', 'RANDOM_SAME'),
-    hachaP: mkPreset('はちゃめちゃ', '横10×縦14・6種類・うらコマ全種類を多めに・切り札あり（ふたりおそろい）・連鎖とコンボあり', [10, 14], 6, 'ALL', 'high', 'RANDOM_SAME', { cascade: true, comboBonus: true, lastTurnDouble: true }),
+    hachaP: mkPreset('はちゃめちゃ', '横10×縦14・6種類・うらコマ全種類を多めに・切り札あり（ふたりおそろい）・コンボとラスト2倍あり', [10, 14], 6, 'ALL', 'high', 'RANDOM_SAME', { comboBonus: true, lastTurnDouble: true }),
   };
 
   let S = loadSettings();
@@ -1541,7 +1541,7 @@
       ${row('切り札（両者が1試合に1回）', '', sel('trump', [['NONE', 'なし'], ['RANDOM_SAME', 'ランダム（ふたりおそろい）'], ['RANDOM', 'ランダム（それぞれ別）']].concat(Ura.ITEM_KEYS.filter((k) => !Ura.ITEMS[k].noTrump).map((k) => [k, Ura.ITEMS[k].name])), S.trump))}</div>
       <p class="note">たからばこから出るアイテム：</p><div class="form">${itRows}</div>
       <h3>追加ルール（Claudeの提案・オンオフ）</h3><div class="form">
-        ${row('連鎖', '落ちてきたコマが3つ以上つながったら自動で消えて追加点', sw('cascade', S.cascade))}
+        ${row('連鎖', '消えたあとに落ちてきたコマが、3つ以上の新しいつながりを作ると自動で消えて追加点（2段目まで。落ちていない遠くの塊は消えない）', sw('cascade', S.cascade))}
         ${row('コンボボーナス', '自分が続けて点を取ると +1, +2…と上乗せ', sw('comboBonus', S.comboBonus))}
         ${row('ラスト1手は2倍', '最後の1手で大逆転が起きやすくなる', sw('lastTurnDouble', S.lastTurnDouble))}
         ${row('逆転のゴールド7', '負けている側の番では、ゴールド7が「隣の多い場所」に隠れやすい', sw('catchUp', S.catchUp))}
