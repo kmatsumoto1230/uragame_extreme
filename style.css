@@ -250,7 +250,7 @@ body.bigboard .zoomctl { display: inline-flex; }
 /* スマホ：説明欄を開いている間は盤を隠し、説明欄を広げる */
 body.legendCover #boardWrap { visibility: hidden; flex: 0 0 0; width: 0; min-width: 0; overflow: hidden; }
 body.legendCover #legend { flex: 1 1 auto; font-size: 13px; }
-body.legendCover #legend .lgbody::before { content: '開いている間は盤を隠して、持ち時間も止めています。◀で閉じると続きから遊べます。'; display: block; font-size: 12px; color: #b2ebf2; margin-bottom: 6px; }
+body.legendCover #legend .lgbody::before { content: '開いている間は盤を隠して、持ち時間も止めています。閉じると続きから遊べます。'; display: block; font-size: 12px; color: #b2ebf2; margin-bottom: 6px; }
 
 /* スマホ（狭い画面）：プレイヤー欄を2列の小さな札にして、名前・点・切り札・★・残り手数が重ならないように並べる */
 @media (max-width: 600px) {
@@ -293,3 +293,12 @@ body.legendCover #legend .lgbody::before { content: '開いている間は盤を
 #spStrip .sti { width: 20px; height: 20px; display: inline-block; background: var(--card); border-radius: 5px; padding: 1px; }
 #spStrip .sti svg { width: 100%; height: 100%; display: block; }
 @media (max-width: 600px) { #spStrip { gap: 3px 8px; font-size: 12px; } #spStrip .sti { width: 18px; height: 18px; } }
+
+/* スマホ：右の説明欄は出さない（盤を広く）。「隠れている」帯を押すと、説明を画面の上に重ねて出す */
+#spStrip .sthint { display: none; }
+body:not(.phoneLegend) #spStrip:not(:has(.st)) { display: none; }
+body.phoneLegend #spStrip { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+body.phoneLegend #spStrip .sthint { display: block; flex-basis: 100%; text-align: center; font-size: 11px; font-weight: normal; color: var(--muted); opacity: .8; }
+body.phoneLegend #legend.collapsed { display: none; }
+body.phoneLegend.legendCover #legend { position: fixed; left: 8px; right: 8px; top: 8px; bottom: 8px; z-index: 60; box-shadow: 0 8px 30px rgba(0,0,0,.6); border: 1px solid rgba(255,255,255,.15); }
+body.phoneLegend #legend .lghead button { padding: 4px 10px; font-size: 13px; }

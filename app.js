@@ -843,7 +843,7 @@
     M.players.forEach((p) => { if (p.trump) its.add(p.trump); });
     if (!sp.length && !its.size) { lg.classList.add('off'); applyLegendCover(); return; }
     lg.classList.remove('off');
-    lg.innerHTML = `<div class="lghead"><span>うらコマ・アイテム</span><button id="lgTog" title="たたむ／ひらく">${lg.classList.contains('collapsed') ? '▶' : '◀'}</button></div>
+    lg.innerHTML = `<div class="lghead"><span>うらコマ・アイテム</span><button id="lgTog" title="たたむ／ひらく">${lgTogLabel(lg.classList.contains('collapsed'))}</button></div>
       <div class="lgbody">${sp.length ? '<h4>めくると出るうらコマ</h4>' + sp.map((k) => `<div class="lg"><span class="ic">${Icons.special[k]}</span><b>${Ura.SPECIALS[k].name}<span id="lgc_${k}"></span></b><i>${(AORI[k] || Ura.SPECIALS[k].short).replace('{n}', bookCapNow())}</i></div>`).join('') : ''}
       ${its.size ? '<h4>アイテム</h4>' + Array.from(its).map((k) => `<div class="lg"><span class="ic">${Icons.item[k]}</span><b>${Ura.ITEMS[k].name}</b><i>${AORI_ITEM[k] || Ura.ITEMS[k].short}</i></div>`).join('') : ''}</div>`;
     $('#lgTog').onclick = (e) => { e.stopPropagation(); toggleLegend(); };
@@ -851,17 +851,26 @@
     applyLegendCover();
     updateLegend();
   }
+  const lgTogLabel = (collapsed) => (collapsed ? '▶' : phoneLegendOn() ? '✕ 閉じる' : '◀');
   function toggleLegend() {
     const lg = $('#legend'); const c = !lg.classList.contains('collapsed');
     lg.classList.toggle('collapsed', c); S.legendOpen = !c; saveSettings();
-    const b = $('#lgTog'); if (b) b.textContent = c ? '▶' : '◀';
+    const b = $('#lgTog'); if (b) b.textContent = lgTogLabel(c);
     applyLegendCover();
   }
   // スマホのような狭い画面で説明欄を開いている間は、盤を隠して持ち時間も止める（閉じたら続きから）
   const narrowScreen = () => window.innerWidth < 720 || isPortrait();
   let legendCovering = false;
+  // スマホ（狭い・縦長の画面）では右の説明欄を出さずに盤を広くとり、盤の上の「隠れている」帯を押すと説明を重ねて出す
+  const phoneLegendOn = () => !!(M && S.legend && narrowScreen());
   function applyLegendCover() {
     const lg = $('#legend');
+    const ph = phoneLegendOn();
+    if (ph !== document.body.classList.contains('phoneLegend')) {
+      document.body.classList.toggle('phoneLegend', ph);
+      const b = $('#lgTog'); if (b) b.textContent = lgTogLabel(lg.classList.contains('collapsed'));
+      if (!legendCovering) relayout();
+    }
     const on = !!(M && !M.over && S.legend && lg && !lg.classList.contains('off') && !lg.classList.contains('collapsed') && narrowScreen());
     if (on === legendCovering) return;
     legendCovering = on;
@@ -939,10 +948,12 @@
     const tot = M.state.specialTotals || {};
     const hs = Ura.hiddenSpecialCounts(M.state).counts;
     const keys = Ura.SPECIAL_KEYS.filter((k) => (tot[k] || 0) > 0);
-    const key = keys.map((k) => k + (hs[k] || 0)).join(',');
+    const key = (S.legend ? 'L:' : 'N:') + keys.map((k) => k + (hs[k] || 0)).join(',');
     if (key === stripKey) return;
     const setChanged = stripKey.replace(/\d+/g, '') !== key.replace(/\d+/g, ''); stripKey = key;
-    el.innerHTML = keys.length ? '<span class="stl">隠れている</span>' + keys.map((k) => `<span class="st${hs[k] ? '' : ' zero'}" title="${Ura.SPECIALS[k].name}"><span class="sti">${Icons.special[k]}</span>×${hs[k] || 0}</span>`).join('') : '';
+    el.innerHTML = (keys.length ? '<span class="stl">隠れている</span>' + keys.map((k) => `<span class="st${hs[k] ? '' : ' zero'}" title="${Ura.SPECIALS[k].name}"><span class="sti">${Icons.special[k]}</span>×${hs[k] || 0}</span>`).join('') : '')
+      + (S.legend ? '<span class="sthint">タップしてうらコマとアイテムの効果を表示</span>' : '');
+    el.onclick = () => { const lg = $('#legend'); if (phoneLegendOn() && lg.classList.contains('collapsed') && !M.over) toggleLegend(); };
     if (setChanged) requestAnimationFrame(() => relayout());
   }
   function msg(html) { $('#msg').innerHTML = html || ''; }
