@@ -1603,7 +1603,7 @@
   function closeToGame() { hideOverlay(); if (paused) { paused = false; nextTurnResume(); } }
   function closeSub() { if (M && !M.over) closeToGame(); else showTitle(); }
 
-  // タイトルに並べるCPUの強さ（ふだんの5段階を先に、原作ふうはあとに）
+  // タイトルに並べるCPUの強さ（ふだんの5段階を先に、ほかはあとに）
   function titleLevelKeys() { const main = ['weak', 'normal', 'strong', 'expert', 'cheat'].filter((k) => LEVELS[k]); return main.concat(Object.keys(LEVELS).filter((k) => !main.includes(k))); }
   // タイトルの盤の大きさの選択肢（縦長の画面なら縦長の盤を先に出して「おすすめ」と書く）
   function titleSizeOptions() {
