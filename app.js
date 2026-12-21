@@ -21,7 +21,7 @@
     timer: 'normal', timerSpeedup: false, cpuLevel: 'normal', cpuLevel1: 'strong', p1Name: 'あなた', p2Name: '2P',
     specials: noSpecials(), density: 'normal', respawn: true, items: allItems(), trump: 'NONE', itemsOn: false,
     cascade: false, comboBonus: false, lastTurnDouble: false, catchUp: false, rainbow7: false, daily: false, alternateFirst: false, firstRule: 'alternate', randomFirst: true, relocSmall: false, bookMax: 0,
-    legend: true, legendOpen: true, showOther: true, hint: false, cpuThoughts: false, commentary: true, fireworks: true, animSpeed: 'normal', volume: 0.6, muted: false, shake: true,
+    theme: 'auto', legend: true, legendOpen: true, showOther: true, hint: false, cpuThoughts: false, commentary: true, fireworks: true, animSpeed: 'normal', volume: 0.6, muted: false, shake: true,
   };
   // 遊び方のおすすめ設定。横長（PC・タブレット）と縦長（スマホ）で、盤の縦横だけが違う
   const SP_STD = ['G7', 'CHEST', 'BOMB', 'RAINBOW'];
@@ -1614,12 +1614,22 @@
     const g2 = `<optgroup label="縦長${isPortrait() ? '（この画面におすすめ）' : '（スマホの縦画面向け）'}">${port.map(opt).join('')}</optgroup>`;
     return cur + (isPortrait() ? g2 + g1 : g1 + g2);
   }
+  // 表示の明るさ：自動（端末の設定に合わせる）／ライト／ダーク
+  const THEMES = { auto: '自動', light: 'ライト', dark: 'ダーク' };
+  const mqLight = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+  function applyTheme() {
+    const t = S.theme === 'light' || S.theme === 'dark' ? S.theme : (mqLight && mqLight.matches ? 'light' : 'dark');
+    document.documentElement.dataset.theme = t;
+  }
+  if (mqLight) { const on = () => { if (!S.theme || S.theme === 'auto') applyTheme(); }; if (mqLight.addEventListener) mqLight.addEventListener('change', on); else if (mqLight.addListener) mqLight.addListener(on); }
+  const themeSwitch = () => `<div class="themeSw" role="group" aria-label="表示の明るさ"><span>表示</span>${Object.entries(THEMES).map(([k, v]) => `<button class="thBtn ${(S.theme || 'auto') === k ? 'on' : ''}" data-th="${k}" aria-pressed="${(S.theme || 'auto') === k}">${v}</button>`).join('')}</div>`;
   function showTitle() {
     if (M && !M.over && !paused) paused = true;
     runToken++; stopTimer(); busy = true; cancelTargeting();
     const setName = () => Icons.SETS[S.markSet] ? Icons.SETS[S.markSet].name.replace(/（.*）/, '') : S.markSet;
     const titleIcons = () => [0, 1, 2, 3, 4].map((i, k) => `<div style="animation-delay:${k * 0.2}s">${Icons.face(S.markSet, i)}</div>`).join('') + `<div style="animation-delay:1s">${Icons.gold7}</div>`;
     overlay(`<div class="dlg" style="max-width:720px">
+      ${themeSwitch()}
       <p class="titlelogo">うらがめ</p><p class="titlesub">めくって、そろえて、ゴールド7。（非公式のファンメイド作品）</p>
       <div class="titleicons" id="tMarks" role="button" tabindex="0" title="押すとコマの柄が切り替わります">${titleIcons()}</div><p class="markTip" id="tMarkName">コマの柄：${setName()}（上のコマを押すと切り替え）</p>
       <div class="presetGroups">${PRESET_GROUPS.map(([g, ks]) => `<div class="pg${(g.includes('縦長') && isPortrait()) || (g.includes('横長') && !isPortrait()) ? ' rec' : ''}"><span class="pgl">${g}</span><span class="presets">${ks.map((k) => `<button class="preset ${S.preset === k ? 'on' : ''}" data-p="${k}" title="${PRESETS[k].desc}">${PRESETS[k].label}</button>`).join('')}</span></div>`).join('')}
@@ -1637,6 +1647,10 @@
       <div class="btns"><button class="btn sub" id="tSet">設定</button><button class="btn sub" id="tRule">ルールとうらコマ</button><button class="btn sub" id="tRec">ひとりモードの記録</button>${M && !M.over ? '<button class="btn sub" id="tBack">ゲームに戻る</button>' : ''}</div>
       <p class="note" style="text-align:center;margin-top:10px">操作：クリック または 矢印キー＋スペース。Z＝ストック、X＝切り札、Esc＝メニュー</p></div>`, 'title');
     // ふわふわ動いているコマを押すと、コマの柄（マーク）が順に切り替わる。選んだ柄はそのまま試合に使う
+    document.querySelectorAll('.themeSw .thBtn').forEach((b) => b.onclick = () => {
+      S.theme = b.dataset.th; saveSettings(); applyTheme();
+      document.querySelectorAll('.themeSw .thBtn').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+    });
     const tm = $('#tMarks');
     const nextMarks = () => { const ks = Object.keys(Icons.SETS); S.markSet = ks[(ks.indexOf(S.markSet) + 1) % ks.length]; saveSettings(); tm.innerHTML = titleIcons(); $('#tMarkName').textContent = `コマの柄：${setName()}（上のコマを押すと切り替え）`; if (M) render(); };
     tm.onclick = nextMarks; tm.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); nextMarks(); } };
@@ -1670,7 +1684,7 @@
     const sizeOpts = ordered.map(([w, h]) => [w + 'x' + h, `横${w}×縦${h}（${w * h}マス）${w === 8 && h === 6 ? '・基本' : ''}${h > w ? '・縦長' : ''}${h > w && pt ? '（この画面におすすめ）' : ''}${w * h > CANVAS_MIN ? '・特大' : ''}`]).concat([['custom', '自由に入力']]);
     const inList = SIZES.some(([w, h]) => w === S.w && h === S.h);
     const recN = Ura.recommendedMoves(buildCfg(0));
-    const spRows = Ura.SPECIAL_KEYS.map((k) => `<div class="row"><span class="ic">${Icons.special[k]}</span><label>${Ura.SPECIALS[k].name}<small>${Ura.SPECIALS[k].short}</small>${k === 'KOZUCHI' ? `<small id="kzNote" style="color:#ffab91">${S.comboBonus ? '' : 'いまはコンボボーナスがオフなので、盤には出ません'}</small>` : ''}</label>${sw('sp.' + k, S.specials[k])}</div>`).join('');
+    const spRows = Ura.SPECIAL_KEYS.map((k) => `<div class="row"><span class="ic">${Icons.special[k]}</span><label>${Ura.SPECIALS[k].name}<small>${Ura.SPECIALS[k].short}</small>${k === 'KOZUCHI' ? `<small id="kzNote" class="kzWarn">${S.comboBonus ? '' : 'いまはコンボボーナスがオフなので、盤には出ません'}</small>` : ''}</label>${sw('sp.' + k, S.specials[k])}</div>`).join('');
     const itRows = Ura.ITEM_KEYS.map((k) => `<div class="row"><span class="ic">${Icons.item[k]}</span><label>${Ura.ITEMS[k].name}<small>${Ura.ITEMS[k].short}</small></label>${sw('it.' + k, S.items[k])}</div>`).join('');
     overlay(`<div class="dlg" id="setDlg"><h2>設定</h2>
       <p class="note">変更は次の試合から反映されます。いずれかを変えるとプリセットは「カスタム」になります。</p>
@@ -1713,6 +1727,7 @@
         ${row('元の柄を小さく表示', '裏返したコマの表の柄・のぞいた裏を右下に表示', sw('showOther', S.showOther))}
         ${row('ヒントの目', 'あなたの番に、各コマの「期待される点」を表示（練習用）', sw('hint', S.hint))}
         ${row('CPUの読みを見せる', 'CPUが何点を見込んだかを一瞬表示', sw('cpuThoughts', S.cpuThoughts))}
+        ${row('表示の明るさ', '自動なら端末の設定（ライト／ダーク）に合わせる。タイトル画面の右上でも切り替えられる', sel('theme', Object.entries(THEMES), S.theme || 'auto'))}
         ${row('実況コメント', '', sw('commentary', S.commentary))}
         ${row('大量得点の花火', '1手で30点以上（ひとりモードは30枚以上）とると、打ち上げ花火が5発あがる', sw('fireworks', S.fireworks))}
         ${row('演出の速さ', '', sel('animSpeed', [['slow', 'ゆっくり'], ['normal', 'ふつう'], ['fast', 'はやい']], S.animSpeed))}
@@ -1738,11 +1753,12 @@
         else if (k === 'relocSmall') S.relocSmall = !!v;
         else if (k === 'volume') { S.volume = +v; Sfx.setVolume(S.volume); }
         else S[k] = v;
-        if (!['volume', 'animSpeed', 'shake', 'showOther', 'hint', 'cpuThoughts', 'commentary', 'fireworks', 'p1Name', 'p2Name', 'legend'].includes(k)) S.preset = 'custom';
+        if (!['volume', 'animSpeed', 'shake', 'showOther', 'hint', 'cpuThoughts', 'commentary', 'fireworks', 'p1Name', 'p2Name', 'legend', 'theme'].includes(k)) S.preset = 'custom';
         saveSettings(); pv();
         if (['size', 'kinds', 'movesAuto', 'cw', 'ch'].includes(k) || k.startsWith('sp.')) { const n = Ura.recommendedMoves(buildCfg(0)); const lab = el.closest('.dlg').querySelector('b'); if (lab) lab.textContent = n + '手'; }
         if (k === 'movesAuto') { const mi = $('#setDlg [data-k="moves"]'); if (mi) mi.disabled = !!v; }
         if (k === 'markSet' && M) render();
+        if (k === 'theme') applyTheme();
         if (k === 'comboBonus') { const kn = $('#kzNote'); if (kn) kn.textContent = S.comboBonus ? '' : 'いまはコンボボーナスがオフなので、盤には出ません'; }
         if (k === 'showOther' && M) render();
         if (k === 'legend' && M) { buildLegend(); updateHud(); }
@@ -1801,6 +1817,7 @@
   document.addEventListener('contextmenu', (e) => { if (targeting) { e.preventDefault(); cancelTargeting(); msg(''); } });
 
   // 自動テスト用
+  applyTheme();
   window.__ura = { get M() { return M; }, get busy() { return busy; }, get canvas() { return !!CV; }, clickTile: (x, y) => { const t = M && Ura.getT(M.state, x, y); if (t) onTileClick(els.get(t.id)); }, startMatch, showTitle, fireworks, get legendCovering() { return legendCovering; }, get timerLeft() { return timerLeft; }, get timerPaused() { return timerPaused; }, get log() { return LOG; }, settings: () => S, setSettings: (o) => { Object.assign(S, o); saveSettings(); }, els };
 
   showTitle();

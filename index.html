@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>うらがめ EXTREME</title>
 <link rel="stylesheet" href="style.css">
+<script>/* 表示の明るさを先に決めて、読み込み中に色がちらつかないようにする */
+try { var th = (JSON.parse(localStorage.getItem('uragame.settings.v1') || '{}').theme) || 'auto'; if (th !== 'light' && th !== 'dark') th = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; document.documentElement.dataset.theme = th; } catch (e) { /* noop */ }</script>
 </head>
 <body>
 <div id="app">

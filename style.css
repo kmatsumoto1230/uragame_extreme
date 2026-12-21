@@ -332,3 +332,48 @@ body.phoneLegend #legend .lghead button { padding: 4px 10px; font-size: 13px; }
 .lvBtn.on { border-color: var(--gold); background: rgba(255,213,79,.22); color: #fff; box-shadow: 0 0 0 2px rgba(255,213,79,.35); }
 .bigSel { width: 100%; min-height: 48px; font-size: 17px; padding: 8px 10px; border-radius: 10px; background: #1b3346; color: var(--text); border: 2px solid rgba(255,255,255,.2); }
 .mode select { min-height: 40px; font-size: 15px; }
+
+/* ---------- ライトモード（タイトルの「表示」で切り替え。自動なら端末の設定に合わせる） ---------- */
+.themeSw { display: flex; justify-content: flex-end; align-items: center; gap: 4px; margin: -6px -8px 2px 0; font-size: 12px; color: var(--muted); }
+.themeSw span { margin-right: 2px; }
+.thBtn { min-height: 34px; min-width: 52px; padding: 4px 10px; border-radius: 999px; border: 1.5px solid rgba(255,255,255,.22); background: var(--panel); font-size: 13px; }
+.thBtn.on { border-color: var(--gold); background: rgba(255,213,79,.22); font-weight: bold; }
+.kzWarn { color: #ffab91; }
+:root[data-theme="light"] {
+  --bg1: #f6f9fc; --bg2: #d9e5ee; --panel: rgba(16,42,61,.06); --panel2: rgba(16,42,61,.11);
+  --text: #1d2a35; --muted: #546879; --p1: #0277bd; --p2: #d84315; --gold: #a86f00;
+  color-scheme: light;
+}
+:root[data-theme="dark"] { color-scheme: dark; }
+:root[data-theme="light"] .tbtn, :root[data-theme="light"] .preset, :root[data-theme="light"] .mode, :root[data-theme="light"] .titleTile,
+:root[data-theme="light"] .lvBtn, :root[data-theme="light"] .thBtn { border-color: rgba(16,42,61,.18); }
+:root[data-theme="light"] .mode:hover { border-color: var(--gold); }
+:root[data-theme="light"] .preset.on, :root[data-theme="light"] .lvBtn.on, :root[data-theme="light"] .thBtn.on { border-color: var(--gold); background: rgba(255,193,7,.25); color: var(--text); }
+:root[data-theme="light"] .slot { background: rgba(16,42,61,.07); border-color: rgba(16,42,61,.25); }
+:root[data-theme="light"] #timer { background: rgba(16,42,61,.12); }
+:root[data-theme="light"] #legend h4, :root[data-theme="light"] .dlg h3 { color: #01579b; border-bottom-color: rgba(16,42,61,.14); }
+:root[data-theme="light"] .lg i { color: #7a4f00; }
+:root[data-theme="light"] #overlay { background: rgba(214,226,236,.72); }
+:root[data-theme="light"] .dlg { background: linear-gradient(160deg, #ffffff, #edf3f8); border-color: rgba(16,42,61,.15); box-shadow: 0 10px 40px rgba(16,42,61,.25); }
+:root[data-theme="light"] .sw span { background: #b0bec5; }
+:root[data-theme="light"] .trumpIntro { background: linear-gradient(160deg, #fbf3fd, #eedcf3); color: var(--text); }
+:root[data-theme="light"] .trumpIntro .ti-title { color: #6a1b9a; }
+:root[data-theme="light"] .lostBox { background: rgba(255,253,246,.97); color: var(--text); }
+:root[data-theme="light"] .lostBox .lb-title { color: #9a6200; }
+:root[data-theme="light"] .lostBox.hiding .lb-title { color: #6a1b9a; }
+:root[data-theme="light"] .lostBox .lb-it.gone .lb-nm { color: #c62828; }
+:root[data-theme="light"] .tallTip { border-color: #0097a7; color: #006064; }
+:root[data-theme="light"] .presetGroups .pg.rec { background: rgba(0,151,167,.08); outline-color: rgba(0,151,167,.5); }
+:root[data-theme="light"] body.legendCover #legend .lgbody::before { color: #006064; }
+:root[data-theme="light"] body.phoneLegend.legendCover::after { background: rgba(222,231,239,.94); }
+:root[data-theme="light"] body.phoneLegend.legendCover #legend { background: linear-gradient(180deg, #ffffff, #eef3f8); border-color: rgba(16,42,61,.18); box-shadow: 0 8px 30px rgba(16,42,61,.3); }
+:root[data-theme="light"] .bigSel { background: #ffffff; color: var(--text); border-color: rgba(16,42,61,.25); }
+:root[data-theme="light"] #top h1, :root[data-theme="light"] .titlelogo { color: #f0a500; }
+:root[data-theme="light"] .kzWarn { color: #c62828; }
+:root[data-theme="light"] .newrec { color: #d32f2f; }
+:root[data-theme="light"] #msg b { color: #9a6200; }
+:root[data-theme="light"] .pop.small { color: #fff; }
+:root[data-theme="light"] #legend { box-shadow: inset 0 0 0 1px rgba(16,42,61,.08); }
+:root[data-theme="light"] .lg { border-bottom-color: rgba(16,42,61,.12); }
+:root[data-theme="light"] .row select, :root[data-theme="light"] .row input[type=text], :root[data-theme="light"] .row input[type=number], :root[data-theme="light"] .mode select { background: #ffffff; color: var(--text); border-color: rgba(16,42,61,.25); }
+:root[data-theme="light"] .tbl td, :root[data-theme="light"] .tbl th { border-bottom-color: rgba(16,42,61,.1); }
