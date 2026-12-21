@@ -82,8 +82,8 @@ body.bigboard .zoomctl { display: inline-flex; }
 .face { position: absolute; inset: 9%; display: flex; align-items: center; justify-content: center; }
 .face svg { width: 100%; height: 100%; overflow: visible; }
 /* 見えた裏の柄：コマの右下の内側に、くっきりした小さな札で出す（はみ出さない） */
-.mini { position: absolute; right: 4%; bottom: 4%; width: 44%; height: 44%; box-sizing: border-box; background: #fff; border: 2px solid #5d4037; border-radius: 22%; padding: 6%; box-shadow: 0 1px 3px rgba(0,0,0,.35); display: none; overflow: hidden; line-height: 0; z-index: 2; }
-.mini svg { display: block; width: 100%; height: 100%; overflow: hidden; }
+.mini { position: absolute; right: 4%; bottom: 4%; width: 44%; height: 44%; box-sizing: border-box; background: #fff; border: 2px solid #5d4037; border-radius: 22%; padding: 0; box-shadow: 0 1px 3px rgba(0,0,0,.35); display: none; overflow: hidden; line-height: 0; z-index: 2; }
+.mini svg { display: block; width: 155%; height: 155%; flex: 0 0 155%; overflow: hidden; } /* はみ出すくらい大きく描いて、はみ出た分は札のふちで切り取る */
 .tile.showmini .mini { display: flex; align-items: center; justify-content: center; }
 .tile.showmini .face { inset: 5% 33% 33% 5%; } /* 裏の札と重ならないよう、表の柄を左上に寄せる */
 .mini.peeked { background: #fff3c4; border-color: #f57f17; }
@@ -142,7 +142,9 @@ body.bigboard .zoomctl { display: inline-flex; }
 .preset.on { border-color: var(--gold); color: var(--gold); }
 .titlelogo { text-align: center; font-size: 44px; font-weight: 900; letter-spacing: .15em; color: var(--gold); text-shadow: 0 4px 0 #7a5b00, 0 0 30px rgba(255,213,79,.4); margin: 0; }
 .titlesub { text-align: center; color: var(--muted); font-size: 13px; margin-bottom: 4px; }
-.titleicons { display: flex; justify-content: center; gap: 6px; margin: 8px 0; }
+.titleicons { display: flex; justify-content: center; gap: 6px; margin: 8px 0 2px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.titleicons:active div { transform: scale(.92); }
+.markTip { text-align: center; font-size: 12px; color: var(--muted); margin: 0 0 8px; }
 .titleicons div { width: 44px; height: 44px; background: var(--card); border-radius: 10px; padding: 4px; box-shadow: 0 3px 0 #b9ab8e; animation: bob 2.4s ease-in-out infinite; }
 @keyframes bob { 0%,100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-6px) rotate(-4deg); } }
 
@@ -244,3 +246,49 @@ body.bigboard .zoomctl { display: inline-flex; }
 .presetGroups .pgl { font-size: 12px; color: var(--muted, #aaa); min-width: 12em; text-align: right; }
 .presetGroups .presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
 @media (max-width: 600px) { .presetGroups .pgl { min-width: 0; width: 100%; text-align: center; } }
+
+/* スマホ：説明欄を開いている間は盤を隠し、説明欄を広げる */
+body.legendCover #boardWrap { visibility: hidden; flex: 0 0 0; width: 0; min-width: 0; overflow: hidden; }
+body.legendCover #legend { flex: 1 1 auto; font-size: 13px; }
+body.legendCover #legend .lgbody::before { content: '開いている間は盤を隠して、持ち時間も止めています。◀で閉じると続きから遊べます。'; display: block; font-size: 12px; color: #b2ebf2; margin-bottom: 6px; }
+
+/* スマホ（狭い画面）：プレイヤー欄を2列の小さな札にして、名前・点・切り札・★・残り手数が重ならないように並べる */
+@media (max-width: 600px) {
+  #hud { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 2px 6px 4px; }
+  #hud .pp.p1 { grid-column: 1; grid-row: 1; }
+  #hud .pp.p2 { grid-column: 2; grid-row: 1; }
+  #hud:not(:has(.p2)) .pp.p1 { grid-column: 1 / span 2; }
+  #hud #center { grid-column: 1 / span 2; grid-row: 2; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; min-width: 0; }
+  #round { font-size: 12px; white-space: nowrap; }
+  #turnmsg { font-size: 14px; height: auto; }
+  #timer { flex: 0 0 90px; }
+  #info2 { flex-basis: 100%; }
+  .pp { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "nm nm" "sc sl" "mv mv" "mt mt"; column-gap: 6px; padding: 6px 8px 8px; min-width: 0; }
+  .pp .nm { grid-area: nm; font-size: 12px; min-width: 0; white-space: nowrap; gap: 4px; }
+  .pp .nm > span:first-child { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .pp .wins { font-size: 11px; letter-spacing: 0; flex: none; }
+  .pp .sc { grid-area: sc; font-size: 26px; align-self: center; }
+  .pp .slots { grid-area: sl; position: static; gap: 4px; align-self: center; }
+  .pp .slot { width: 30px; height: 30px; padding: 2px; border-radius: 7px; }
+  .pp .slot .lb { display: none; }
+  .pp .mv { grid-area: mv; gap: 2px; }
+  .pp .mv i { width: 6px; height: 6px; }
+  .pp .mvtxt { grid-area: mt; font-size: 11px; white-space: nowrap; }
+  .flagon { left: 6px; bottom: -9px; font-size: 10px; padding: 0 5px; }
+  .trumpIntro { min-width: 0; width: 92vw; padding: 12px 10px; }
+  .trumpIntro .ti-title { font-size: 16px; }
+  .trumpIntro .ti-row { font-size: 15px; gap: 8px; white-space: nowrap; }
+  .trumpIntro .ti-who { display: inline-block; max-width: 46%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+  .trumpIntro .ti-name { white-space: nowrap; }
+  .trumpIntro .ti-ic { width: 40px; height: 40px; flex: none; }
+}
+
+/* 隠れているうらコマの数の帯 */
+#spStrip { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 10px; padding: 0 8px 4px; font-size: 13px; font-weight: bold; color: var(--text); min-height: 0; }
+#spStrip:empty { display: none; }
+#spStrip .stl { font-size: 11px; font-weight: normal; color: var(--muted); }
+#spStrip .st { display: inline-flex; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; }
+#spStrip .st.zero { opacity: .35; }
+#spStrip .sti { width: 20px; height: 20px; display: inline-block; background: var(--card); border-radius: 5px; padding: 1px; }
+#spStrip .sti svg { width: 100%; height: 100%; display: block; }
+@media (max-width: 600px) { #spStrip { gap: 3px 8px; font-size: 12px; } #spStrip .sti { width: 18px; height: 18px; } }

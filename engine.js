@@ -26,14 +26,14 @@
     X:         { name: 'ななめロケット', rate: 0.35, min: 0, short: '斜め4方向にロケットが飛んで、線上のコマを盤の端まで全部消す' },
     BOOK:      { name: 'おそろいスプレー', rate: 0.35, min: 0, short: '1点とって、近くのひとりぼっちのコマを上限の数まで、隣とおそろいの柄に塗りかえ、もう1回めくれる' },
     CHEST:     { name: 'たからばこ', rate: 0.45, min: 0, short: '1点とって、アイテムを1つストック（持っていれば上書き）' },
-    BOMB:      { name: 'ばくだん', rate: 0.3, min: 0, short: 'まわり8マス（3×3）を吹き飛ばす' },
+    BOMB:      { name: 'ばくだん', rate: 0.3, min: 0, short: 'まわり8マス（3×3）を吹き飛ばす。吹き飛んだうらコマはこなごなで隠れ直さない（ゴールド7が0個になるときだけ1個隠れ直す）' },
     ROOK:      { name: 'じゅうじロケット', rate: 0.25, min: 0, short: '上下左右にロケットが飛んで、縦と横の線上のコマを全部消す' },
     RAINBOW:   { name: 'にじ', rate: 0.35, min: 0, short: 'どの柄にもなれる。隣でいちばん大きくつながる柄になって消える' },
     HOURGLASS: { name: 'すなどけい', rate: 0.25, min: 0, short: '1点とって、手数が1回ふえる（ひとりモードは1手もどる）' },
     SKULL:     { name: 'ドクロ', rate: 0.2, min: 0, short: 'めくった人は3点うしなう（ひとりモードは2手ふえる）' },
     MAGNET:    { name: 'ひきよせマグネ', rate: 0.25, min: 0, short: '同じ縦の列でいちばん多い柄を全部引き寄せて消す' },
     COPY:      { name: 'ものまねオウム', rate: 0.25, min: 0, short: 'となりでいちばん大きくつながる柄をまねして、自分と上下左右をその柄にし、つながった塊ごと消す' },
-    BIGBOMB:   { name: 'パワーデカばくだん', rate: 0, fixedCount: true, min: 0, short: 'まわり5×5を吹き飛ばす。吹き飛んだうらコマは隠れ直さない（ゴールド7が0個になるときだけ1個隠れ直す）。数は盤の広さで決まり、横12×縦8より小さい盤には出ない' },
+    BIGBOMB:   { name: 'パワーデカばくだん', rate: 0, fixedCount: true, min: 0, short: 'まわり5×5を吹き飛ばす。吹き飛んだうらコマはこなごなで隠れ直さない（ゴールド7が0個になるときだけ1個隠れ直す）。数は盤の広さで決まり、横12×縦8より小さい盤には出ない' },
     METEOR:    { name: 'いんせき', rate: 0.25, min: 0, short: 'めくった場所から真下へ落ちて、下のコマを全部消す。いちばん下で3×3の爆発（下の段なので2×3）。巻き込んだうらコマはこなごなで隠れ直さない（ゴールド7が0個になるときだけ1個隠れ直す）' },
     GHOST:     { name: 'いたずらおばけ', rate: 0.25, min: 0, short: '1点とって、相手にとりつく。相手が次の番に取った点は、ぜんぶ自分のものになる（ひとりモードでは1点だけ）' },
     NAMAZU:    { name: 'ぐらぐらナマズ', rate: 0.2, min: 0, short: '1点とって、盤をぐらぐらゆらす。高い列のてっぺんのコマが低い列へ落ちてきて、どの列も高さの差が1以内になるまで平らにならされる。動いたコマは、わかっていた裏もわからなくなる' },
@@ -44,12 +44,12 @@
 
   const ITEMS = {
     AGAIN:  { name: '2どめくり', short: 'このターンは、揃っても揃わなくても2回めくれる', target: 0 },
-    LUCKY7: { name: '7よびこみ', short: '次にめくったコマが必ずゴールド7になる', target: 0, noTrump: true, chestWeight: 2 }, // 切り札にすると強すぎるので切り札からは外し、たからばこでは2倍出やすくする
+    LUCKY7: { name: '7よびこみ', short: '次にめくったコマが必ずゴールド7になる', target: 0, noTrump: true, chestWeight: 3 }, // 切り札にすると強すぎるので切り札からは外し、たからばこでは3倍出やすくする（2人対戦で全アイテムありなら1/3）
     DOUBLE: { name: 'ダブル', short: 'このターンの得点が2倍', target: 0, noSolo: true },
     PEEK:   { name: 'のぞきめがね', short: '選んだ場所のまわり3×3の裏をのぞける（みんなに見える）', target: 1 },
     SWAP:   { name: 'すりかえ手品', short: '隣り合う2つのコマの場所を入れ替える', target: 2 },
     STEAL:  { name: 'どろぼうネコ', short: '相手のストックしているアイテムをうばう', target: 0, noSolo: true, needsOpponentStock: true },
-    BOMB:   { name: 'ばくだん', short: '選んだ場所のまわり3×3を吹き飛ばして点をとる（手数は減らない）', target: 1 },
+    BOMB:   { name: 'ばくだん', short: '選んだ場所のまわり3×3を吹き飛ばして点をとる（手数は減らない）。吹き飛んだうらコマはこなごなで隠れ直さない（ゴールド7が0個になるときだけ1個隠れ直す）', target: 1 },
   };
   const ITEM_KEYS = Object.keys(ITEMS);
 
@@ -70,6 +70,7 @@
     catchUp: false,           // 負けている側のゴールド7が出やすい
     alternateFirst: false,    // 先手をラウンドごとに交代（ふだんは毎回1Pが先手）
     randomFirst: false,       // 1ラウンド目の先手をランダムに決める
+    firstRule: null,          // 2ラウンド目からの先手：'same'（毎回同じ）/'alternate'（交互）/'loser'（前のラウンドで負けた側。引き分けなら交互）。nullならalternateFirstに従う
     relocSmall: false,
     bookMax: 0,
     seed: null,
@@ -123,14 +124,19 @@
   function groupAt(st, x, y) { const t = getT(st, x, y); return flood(st, x, y, vis(t)); }
 
   // ---------- 盤面 ----------
+  const STEAL_OTHERS = 0.75;
   function specialCounts(cfg, rng, area) {
     const f = area / 48 * (cfg.density == null ? 1 : cfg.density);
     const out = {};
+    // 切り札にどろぼうネコがあるラウンドは、盗むストックが生まれやすいように、たからばこを2倍（最低2個）にして、
+    // ゴールド7とたからばこ以外のうらコマを3/4に減らす（パワーデカばくだんの数は変えない）
+    const steal = !!cfg.stealBoost;
     for (const k of SPECIAL_KEYS) {
-      if (!cfg.specials[k]) continue;
-      const exp = SPECIALS[k].rate * f;
+      if (!cfg.specials[k] && !(steal && k === 'CHEST')) continue;
+      const exp = SPECIALS[k].rate * f * (steal ? (k === 'CHEST' ? 2 : k === 'G7' ? 1 : STEAL_OTHERS) : 1);
       let n = Math.floor(exp);
       if (rng() < exp - n) n++;
+      if (steal && k === 'CHEST') n = Math.max(2, n);
       if (k === 'G7') n = Math.max(1, Math.round(SPECIALS[k].rate * f));
       if (k === 'BIGBOMB') n = bigBombCount(area, cfg.density == null ? 1 : cfg.density);
       out[k] = Math.max(SPECIALS[k].min, n);
@@ -365,7 +371,7 @@
   function autoBookCap(area) { return Math.max(2, Math.round(4 + 0.5 * Math.log2(Math.max(1, area / 48)))); }
   function idsAt(st, list) { return list.map(([x, y]) => getT(st, x, y).id); }
 
-  // パワーデカばくだん・いんせき：巻き込まれたうらコマは隠れ直さずに消える（こなごな）。
+  // ばくだん・パワーデカばくだん・いんせき（アイテムのばくだんも）：巻き込まれたうらコマは隠れ直さずに消える（こなごな）。
   // ただしゴールド7が盤から1個もなくなってしまうときだけ、ゴールド7を1個隠れ直させる
   function shatter(st, before, origin) {
     const blasted = (st._lost || []).slice(before).filter((l) => l.id !== origin);
@@ -425,8 +431,10 @@
         if (!dx && !dy) continue;
         const u = getT(st, x + dx, y + dy); if (u) { all.push(u.id); ring.push(u.id); }
       }
+      const before = (st._lost || []).length;
       ev.push({ type: 'bomb', origin, ids: ring });
       finishRemove(all);
+      shatter(st, before, origin); // ふつうのばくだんも、巻き込んだうらコマはこなごな
       return;
     }
     if (sp === 'BIGBOMB') {
@@ -642,9 +650,6 @@
   function startRound(m) {
     m.round++;
     const cfg = m.cfg;
-    m.state = createBoard(cfg, m.rng);
-    m.state.solo = m.solo;
-    m.startTiles = tileCount(m.state);
     const mv = m.solo ? Infinity : movesFor(cfg);
     m.movesPerPlayer = mv;
     // ふたりおそろいのランダム切り札：1回だけ引いて、両者に同じものを配る
@@ -660,7 +665,19 @@
         } else p.trump = cfg.trump && cfg.trump !== 'NONE' && !(m.solo && ITEMS[cfg.trump] && ITEMS[cfg.trump].noSolo) ? cfg.trump : null;
       }
     });
-    m.turn = m.solo ? 0 : cfg.alternateFirst ? (m.firstTurn + m.round - 1) % 2 : m.firstTurn; // ふだんは毎ラウンド1Pが先手
+    // 盤は切り札が決まってから作る（どろぼうネコが切り札にあるラウンドは、たからばこを増やすため）
+    m.stealBoost = !m.solo && m.players.some((p) => p.trump === 'STEAL' && !p.trumpUsed);
+    m.state = createBoard(m.stealBoost ? Object.assign({}, cfg, { stealBoost: true }) : cfg, m.rng);
+    m.state.cfg = cfg;
+    m.state.solo = m.solo;
+    m.startTiles = tileCount(m.state);
+    const rule = cfg.firstRule || (cfg.alternateFirst ? 'alternate' : 'same');
+    const lastH = m.history[m.history.length - 1];
+    if (m.solo) m.turn = 0;
+    else if (m.round === 1 || m.roundFirst == null || rule === 'same') m.turn = m.firstTurn; // ふだんは毎ラウンド1Pが先手
+    else if (rule === 'loser' && lastH && lastH.winner != null) m.turn = 1 - lastH.winner; // 前のラウンドの負けた側が先手
+    else m.turn = 1 - m.roundFirst; // 交互（「負けた側」で引き分けのときも交互）
+    m.roundFirst = m.turn;
     m.cursed = [false, false];
     m.flags = { again: false, lucky7: false, double: false };
     m.inBonus = false; m.over = false; m.flips = 0; m.turnsTaken = 0;
@@ -719,6 +736,7 @@
       const pts = ids.length * (m.flags.double && !m.solo ? 2 : 1);
       ev.push({ type: 'remove', ids, origin: c.id, special: 'BOMB' });
       removeIds(st, ids);
+      shatter(st, 0, null); // 巻き込んだうらコマはこなごな（選んだ真ん中のコマも）
       ev.push(settleEv(st));
       let stolenB = 0;
       if (m.solo) p.score += ids.length; else { stolenB = ghostTake(m, p, pts); p.score += pts - stolenB; }

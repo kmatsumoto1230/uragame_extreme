@@ -20,7 +20,7 @@
     mode: 'cpu', preset: 'stdL', w: 8, h: 6, kinds: 5, markSet: 'slot', movesAuto: false, moves: 7, winsNeeded: 2,
     timer: 'normal', timerSpeedup: false, cpuLevel: 'normal', cpuLevel1: 'strong', p1Name: 'あなた', p2Name: '2P',
     specials: noSpecials(), density: 'normal', respawn: true, items: allItems(), trump: 'NONE', itemsOn: false,
-    cascade: false, comboBonus: false, lastTurnDouble: false, catchUp: false, daily: false, alternateFirst: false, randomFirst: true, relocSmall: false, bookMax: 0,
+    cascade: false, comboBonus: false, lastTurnDouble: false, catchUp: false, daily: false, alternateFirst: false, firstRule: 'alternate', randomFirst: true, relocSmall: false, bookMax: 0,
     legend: true, legendOpen: true, showOther: true, hint: false, cpuThoughts: false, commentary: true, fireworks: true, animSpeed: 'normal', volume: 0.6, muted: false, shake: true,
   };
   // 遊び方のおすすめ設定。横長（PC・タブレット）と縦長（スマホ）で、盤の縦横だけが違う
@@ -28,7 +28,7 @@
   const SP_WAI = SP_STD.concat(['X', 'ROOK', 'BOOK', 'HOURGLASS', 'MAGNET', 'COPY', 'GHOST']);
   const spOf = (list) => Object.fromEntries(Ura.SPECIAL_KEYS.map((k) => [k, list === 'ALL' ? true : list.includes(k)]));
   const RULES_OFF = { cascade: false, comboBonus: false, lastTurnDouble: false, catchUp: false };
-  const mkPreset = (label, desc, [w, h], kinds, sp, density, trump, extra) => ({ label, desc, apply: (s) => Object.assign(s, { w, h, kinds, markSet: 'slot', movesAuto: true, specials: spOf(sp), itemsOn: true, items: allItems(), trump, density }, RULES_OFF, extra || {}) });
+  const mkPreset = (label, desc, [w, h], kinds, sp, density, trump, extra) => ({ label, desc, apply: (s) => Object.assign(s, { w, h, kinds, movesAuto: true, specials: spOf(sp), itemsOn: true, items: allItems(), trump, density }, RULES_OFF, extra || {}) });
   const PRESET_GROUPS = [
     ['横長（PC・タブレットおすすめ）', ['stdL', 'waiL', 'hachaL']],
     ['縦長（スマホおすすめ）', ['stdP', 'waiP', 'hachaP']],
@@ -87,7 +87,7 @@
     return {
       w: S.w, h: S.h, kinds: S.kinds, moves: S.movesAuto ? 0 : S.moves, winsNeeded: S.winsNeeded, shiftCols: true,
       specials, density: DENS[S.density] || 1, respawn: S.respawn, items, trump: S.trump,
-      cascade: S.cascade, comboBonus: S.comboBonus, lastTurnDouble: S.lastTurnDouble, catchUp: S.catchUp, alternateFirst: S.alternateFirst, randomFirst: S.randomFirst, relocSmall: S.relocSmall, bookMax: +S.bookMax || 0, seed,
+      cascade: S.cascade, comboBonus: S.comboBonus, lastTurnDouble: S.lastTurnDouble, catchUp: S.catchUp, alternateFirst: S.alternateFirst, firstRule: S.firstRule || 'alternate', randomFirst: S.randomFirst, relocSmall: S.relocSmall, bookMax: +S.bookMax || 0, seed,
     };
   }
 
@@ -158,7 +158,7 @@
     g.clearRect(0, 0, W() * s, H() * s);
     const wrap = $('#boardWrap'); const br = board.getBoundingClientRect(), wr = wrap.getBoundingClientRect();
     const vl = wr.left - br.left - s, vt = wr.top - br.top - s, vr = vl + wr.width + 2 * s, vb = vt + wr.height + 2 * s;
-    const pad = Math.max(1, s * 0.05), rad = s * 0.12, fs = Math.round(s * 0.78 * dpr), ms = Math.round(s * 0.4 * dpr);
+    const pad = Math.max(1, s * 0.05), rad = s * 0.12, fs = Math.round(s * 0.78 * dpr), ms = Math.round(s * 0.75 * dpr);
     const t = performance.now();
     for (const el of els.values()) {
       const x = el.px + el.ox, y = el.py + el.oy;
@@ -188,7 +188,10 @@
         const mw = w * 0.44, mx = w / 2 - mw - w * 0.04, my = h0 + w - mw - w * 0.04;
         g.fillStyle = el.miniPeek ? '#fff3c4' : '#ffffff'; rr(g, mx, my, mw, mw, mw * 0.22); g.fill();
         g.lineWidth = Math.max(1, s * 0.03); g.strokeStyle = el.miniPeek ? '#f57f17' : '#5d4037'; g.stroke();
-        const mi = icon(el.mini, ms); if (mi) g.drawImage(mi, mx + mw * 0.1, my + mw * 0.1, mw * 0.8, mw * 0.8);
+        // 札の中の絵は札からはみ出すくらい大きく描き、はみ出た分は札の形で切り取る（小さいと見分けにくいので）
+        const mi = icon(el.mini, ms);
+        if (mi) { const z = mw * MINI_ZOOM; g.save(); rr(g, mx, my, mw, mw, mw * 0.22); g.clip(); g.drawImage(mi, mx + (mw - z) / 2, my + (mw - z) / 2, z, z); g.restore();
+          g.strokeStyle = el.miniPeek ? '#f57f17' : '#5d4037'; rr(g, mx, my, mw, mw, mw * 0.22); g.stroke(); }
       }
       if (el.cls.has('dim')) { g.fillStyle = 'rgba(0,0,0,.5)'; rr(g, -w / 2, h0, w, w, rad); g.fill(); }
       if (CV.showHint && el.hint && s >= 14) {
@@ -216,6 +219,7 @@
     document.body.classList.add('bigboard');
   }
   function zoomBy(f) { if (!CV) return; CV.zoom = f === 0 ? 1 : Math.max(0.25, Math.min(6, CV.zoom * f)); relayoutNow(); }
+  const MINI_ZOOM = 1.55; // 裏の札の中の絵の倍率（札の大きさに対して）。はみ出た分は切り取る
   function relayoutNow() { if (!M) return; layoutSize(); for (const el of els.values()) { el.placed = false; setPos(el, el._x, el._y); } placeCursor(cursor.x, cursor.y); req(); }
 
   function layoutSize() {
@@ -223,7 +227,7 @@
     const wrap = $('#boardWrap');
     let aw = wrap.clientWidth, ah = wrap.clientHeight;
     if (!aw || !ah) { // 寸法が取れない環境向けの予備
-      aw = window.innerWidth; ah = window.innerHeight - ($('#hud').offsetHeight + $('#top').offsetHeight + $('#msg').offsetHeight);
+      aw = window.innerWidth; ah = window.innerHeight - ($('#hud').offsetHeight + ($('#spStrip') ? $('#spStrip').offsetHeight : 0) + $('#top').offsetHeight + $('#msg').offsetHeight);
     }
     aw = Math.min(aw - 36, CV ? 100000 : 1400); ah -= 30; // 盤の枠（余白10px×2）とすき間
     const fit = Math.floor(Math.min(aw / W(), ah / H()));
@@ -831,26 +835,40 @@
   function legendCollapsedDefault() { return !S.legendOpen || window.innerWidth < 900; }
   function buildLegend() {
     const lg = $('#legend');
-    if (!S.legend || !M) { lg.classList.add('off'); return; }
+    if (!S.legend || !M) { lg.classList.add('off'); applyLegendCover(); return; }
     const st = M.state; const tot = st.specialTotals || {};
     const sp = Ura.SPECIAL_KEYS.filter((k) => (tot[k] || 0) > 0);
     const its = new Set();
     if (M.cfg.specials.CHEST && (tot.CHEST || 0) > 0) Ura.ITEM_KEYS.forEach((k) => { if (M.cfg.items[k] && !(M.solo && (Ura.ITEMS[k].noSolo || Ura.ITEMS[k].needsOpponentStock))) its.add(k); });
     M.players.forEach((p) => { if (p.trump) its.add(p.trump); });
-    if (!sp.length && !its.size) { lg.classList.add('off'); return; }
+    if (!sp.length && !its.size) { lg.classList.add('off'); applyLegendCover(); return; }
     lg.classList.remove('off');
     lg.innerHTML = `<div class="lghead"><span>うらコマ・アイテム</span><button id="lgTog" title="たたむ／ひらく">${lg.classList.contains('collapsed') ? '▶' : '◀'}</button></div>
       <div class="lgbody">${sp.length ? '<h4>めくると出るうらコマ</h4>' + sp.map((k) => `<div class="lg"><span class="ic">${Icons.special[k]}</span><b>${Ura.SPECIALS[k].name}<span id="lgc_${k}"></span></b><i>${(AORI[k] || Ura.SPECIALS[k].short).replace('{n}', bookCapNow())}</i></div>`).join('') : ''}
       ${its.size ? '<h4>アイテム</h4>' + Array.from(its).map((k) => `<div class="lg"><span class="ic">${Icons.item[k]}</span><b>${Ura.ITEMS[k].name}</b><i>${AORI_ITEM[k] || Ura.ITEMS[k].short}</i></div>`).join('') : ''}</div>`;
     $('#lgTog').onclick = (e) => { e.stopPropagation(); toggleLegend(); };
     lg.onclick = () => { if (lg.classList.contains('collapsed')) toggleLegend(); };
+    applyLegendCover();
     updateLegend();
   }
   function toggleLegend() {
     const lg = $('#legend'); const c = !lg.classList.contains('collapsed');
     lg.classList.toggle('collapsed', c); S.legendOpen = !c; saveSettings();
     const b = $('#lgTog'); if (b) b.textContent = c ? '▶' : '◀';
+    applyLegendCover();
   }
+  // スマホのような狭い画面で説明欄を開いている間は、盤を隠して持ち時間も止める（閉じたら続きから）
+  const narrowScreen = () => window.innerWidth < 720 || isPortrait();
+  let legendCovering = false;
+  function applyLegendCover() {
+    const lg = $('#legend');
+    const on = !!(M && !M.over && S.legend && lg && !lg.classList.contains('off') && !lg.classList.contains('collapsed') && narrowScreen());
+    if (on === legendCovering) return;
+    legendCovering = on;
+    document.body.classList.toggle('legendCover', on);
+    if (on) pauseTimer(); else { resumeTimer(); relayout(); }
+  }
+  async function waitUncovered() { while (legendCovering) await sleep(150); }
   function updateLegend() {
     if (!M || !S.legend) return;
     const hs = Ura.hiddenSpecialCounts(M.state).counts;
@@ -910,11 +928,22 @@
     if (M.over) tm.textContent = '';
     else if (M.solo) tm.textContent = 'めくって全部消そう';
     else { tm.textContent = cp.name + ' のばん'; tm.style.color = cp.idx === 0 ? 'var(--p1)' : 'var(--p2)'; }
-    const hs = Ura.hiddenSpecialCounts(M.state).counts;
-    const parts = Object.keys(hs).map((k) => `${Ura.SPECIALS[k].name}×${hs[k]}`);
-    const i2 = $('#info2'); const useLg = S.legend && !$('#legend').classList.contains('off');
-    i2.textContent = parts.length && !useLg ? '隠れている: ' + parts.join('・') : ''; i2.title = i2.textContent;
+    updateStrip();
     updateLegend();
+  }
+  // 盤の上の小さな帯：この盤に出るうらコマを「アイコン×いま隠れている数」で全部並べる（メニューを開かずに残り数がわかる）
+  let stripKey = '';
+  function updateStrip() {
+    const el = $('#spStrip'); if (!el) return;
+    if (!M) { el.innerHTML = ''; stripKey = ''; return; }
+    const tot = M.state.specialTotals || {};
+    const hs = Ura.hiddenSpecialCounts(M.state).counts;
+    const keys = Ura.SPECIAL_KEYS.filter((k) => (tot[k] || 0) > 0);
+    const key = keys.map((k) => k + (hs[k] || 0)).join(',');
+    if (key === stripKey) return;
+    const setChanged = stripKey.replace(/\d+/g, '') !== key.replace(/\d+/g, ''); stripKey = key;
+    el.innerHTML = keys.length ? '<span class="stl">隠れている</span>' + keys.map((k) => `<span class="st${hs[k] ? '' : ' zero'}" title="${Ura.SPECIALS[k].name}"><span class="sti">${Icons.special[k]}</span>×${hs[k] || 0}</span>`).join('') : '';
+    if (setChanged) requestAnimationFrame(() => relayout());
   }
   function msg(html) { $('#msg').innerHTML = html || ''; }
 
@@ -971,7 +1000,8 @@
   function startLog() {
     const c = cfgUsed; const d = new Date();
     const sp = Ura.SPECIAL_KEYS.filter((k) => c.specials[k]);
-    const extra = ['cascade', 'comboBonus', 'lastTurnDouble', 'catchUp', 'alternateFirst', 'relocSmall'].filter((k) => c[k]);
+    const extra = ['cascade', 'comboBonus', 'lastTurnDouble', 'catchUp', 'relocSmall'].filter((k) => c[k]);
+    if (S.mode !== 'solo') extra.push('先手:' + ({ same: '毎回同じ', alternate: '交互', loser: '負けた側' }[c.firstRule] || c.firstRule));
     const L = [];
     L.push('# うらがめ 試合ログ v1');
     L.push(`日時: ${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}  種: ${c.seed}`);
@@ -1106,7 +1136,7 @@
     if (!list.length) return;
     list.forEach((p) => trumpArriving.add(p.idx)); updateHud();
     const box = document.createElement('div'); box.className = 'trumpIntro';
-    box.innerHTML = '<div class="ti-title">この試合の切り札</div>' + list.map((p) => `<div class="ti-row" data-p="${p.idx}"><span class="ti-who">${M.solo ? '' : (p.idx + 1) + 'P：'}${escapeHtml(p.name)}</span><span class="ti-ic">${Icons.item[p.trump]}</span><span class="ti-name">${Ura.ITEMS[p.trump].name}</span></div>`).join('') + '<div class="ti-note">1試合に1回だけ使えます</div>';
+    box.innerHTML = '<div class="ti-title">この試合の切り札</div>' + list.map((p) => `<div class="ti-row" data-p="${p.idx}"><span class="ti-who">${M.solo ? '' : (p.idx + 1) + 'P：'}${escapeHtml(p.name)}</span><span class="ti-ic">${Icons.item[p.trump]}</span><span class="ti-name">${Ura.ITEMS[p.trump].name}</span></div>`).join('') + '<div class="ti-note">1試合に1回だけ使えます</div>' + (M.stealBoost ? '<div class="ti-note">どろぼうネコがあるので、このラウンドはたからばこが多め</div>' : '');
     document.body.appendChild(box);
     sfx.chest();
     box.animate([{ transform: 'translate(-50%,-50%) scale(.6)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }], { duration: 300 * A(), easing: 'ease-out' });
@@ -1214,6 +1244,7 @@
   async function cpuTurn(tok) {
     await sleep(M.players.every((p) => p.type === 'cpu') ? 350 : 500);
     for (let g = 0; g < 6; g++) {
+      await waitUncovered(); // 説明欄で盤が隠れている間は、CPUも待つ
       if (tok !== runToken || M.over) return;
       const d = Ura.cpuDecide(M);
       if (!d) return;
@@ -1332,7 +1363,7 @@
 
   // ---------- 入力 ----------
   function onTileClick(el) {
-    if (!M || busy || M.over) return;
+    if (!M || busy || M.over || legendCovering) return;
     const p = Ura.cur(M); if (p.type !== 'human') return;
     Sfx.ensure();
     const x = el._x, y = el._y;
@@ -1364,7 +1395,7 @@
   document.addEventListener('keydown', (e) => {
     if ($('#overlay').classList.contains('show')) { if (e.key === 'Escape' && ['title', 'settings', 'rules', 'records'].includes(ovKind) && M && !M.over) closeToGame(); return; }
     if (e.key === 'Escape') { if (targeting) { cancelTargeting(); msg(''); } else showTitle(); return; }
-    if (!M || busy || M.over || Ura.cur(M).type !== 'human') return;
+    if (!M || busy || M.over || legendCovering || Ura.cur(M).type !== 'human') return;
     const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
     if (d) { e.preventDefault(); placeCursor(Math.max(0, Math.min(W() - 1, cursor.x + d[0])), Math.max(0, Math.min(H() - 1, cursor.y + d[1]))); sfx.cursor(Ura.cur(M).idx); if (targeting && targeting.need === 1) peekPreview(cursor.x, cursor.y); return; }
     if (e.key === 'Enter' || e.key === ' ') {
@@ -1384,17 +1415,25 @@
     if (S.timerSpeedup) sec = Math.max(4, sec - M.turnsTaken * 0.5);
     return sec;
   }
-  function startTimer() {
-    stopTimer();
+  let timerLeft = null, timerPaused = null;
+  function pauseTimer() { if (timer && timerLeft != null) { timerPaused = timerLeft; stopTimer(); } }
+  function resumeTimer() {
+    if (timerPaused == null) return;
+    const left = timerPaused; timerPaused = null;
+    if (M && !M.over && !busy && Ura.cur(M).type === 'human') startTimer(left);
+  }
+  function startTimer(resumeLeft) {
+    stopTimer(); timerPaused = null;
     const bar = $('#timer'); if (!bar) return;
     const sec = turnSeconds();
     if (!sec) { bar.style.visibility = 'hidden'; return; }
     bar.style.visibility = 'visible';
-    const fill = bar.firstElementChild; const t0 = performance.now(); let lastTick = 99;
+    const fill = bar.firstElementChild; const t0 = performance.now() - (resumeLeft != null ? (sec - resumeLeft) * 1000 : 0); let lastTick = 99;
+    if (legendCovering) { timerLeft = resumeLeft != null ? resumeLeft : sec; timerPaused = timerLeft; fill.style.transform = `scaleX(${timerLeft / sec})`; return; }
     const tok = runToken;
     const loop = () => {
       if (tok !== runToken || !timer) return;
-      const left = sec - (performance.now() - t0) / 1000;
+      const left = sec - (performance.now() - t0) / 1000; timerLeft = left;
       fill.style.transform = `scaleX(${Math.max(0, left / sec)})`;
       bar.classList.toggle('low', left < 3);
       if (left < 3 && Math.ceil(left) < lastTick) { lastTick = Math.ceil(left); sfx.tick(); }
@@ -1423,6 +1462,7 @@
   }
   function roundEnd() {
     stopTimer(); busy = true; cur.style.display = 'none'; updateHud();
+    applyLegendCover();
     logRoundEnd();
     if (M.solo) {
       const rec = loadRecords(); const key = soloKey();
@@ -1476,10 +1516,11 @@
   function showTitle() {
     if (M && !M.over && !paused) paused = true;
     runToken++; stopTimer(); busy = true; cancelTargeting();
-    const icons = [0, 1, 2, 3, 4].map((i, k) => `<div style="animation-delay:${k * 0.2}s">${Icons.face('slot', i)}</div>`).join('') + `<div style="animation-delay:1s">${Icons.gold7}</div>`;
+    const setName = () => Icons.SETS[S.markSet] ? Icons.SETS[S.markSet].name.replace(/（.*）/, '') : S.markSet;
+    const titleIcons = () => [0, 1, 2, 3, 4].map((i, k) => `<div style="animation-delay:${k * 0.2}s">${Icons.face(S.markSet, i)}</div>`).join('') + `<div style="animation-delay:1s">${Icons.gold7}</div>`;
     overlay(`<div class="dlg" style="max-width:720px">
       <p class="titlelogo">うらがめ</p><p class="titlesub">めくって、そろえて、ゴールド7。（非公式のファンメイド作品）</p>
-      <div class="titleicons">${icons}</div>
+      <div class="titleicons" id="tMarks" role="button" tabindex="0" title="押すとコマの柄が切り替わります">${titleIcons()}</div><p class="markTip" id="tMarkName">コマの柄：${setName()}（上のコマを押すと切り替え）</p>
       <div class="presetGroups">${PRESET_GROUPS.map(([g, ks]) => `<div class="pg${(g.includes('縦長') && isPortrait()) || (g.includes('横長') && !isPortrait()) ? ' rec' : ''}"><span class="pgl">${g}</span><span class="presets">${ks.map((k) => `<button class="preset ${S.preset === k ? 'on' : ''}" data-p="${k}" title="${PRESETS[k].desc}">${PRESETS[k].label}</button>`).join('')}</span></div>`).join('')}
         <div class="pg"><span class="pgl">自分で決める</span><span class="presets"><button class="preset ${S.preset === 'custom' ? 'on' : ''}" data-p="custom">カスタム（設定どおり）</button>${PRESETS.classic ? `<button class="preset ${S.preset === 'classic' ? 'on' : ''}" data-p="classic" title="${PRESETS.classic.desc}">${PRESETS.classic.label}</button>` : ''}</span></div></div>
       <p class="note" style="text-align:center" id="tDesc">${S.preset === 'custom' || !PRESETS[S.preset] ? '設定画面の内容で遊びます' : PRESETS[S.preset].desc}</p>
@@ -1492,6 +1533,10 @@
       </div>
       <div class="btns"><button class="btn sub" id="tSet">設定</button><button class="btn sub" id="tRule">ルールとうらコマ</button><button class="btn sub" id="tRec">ひとりモードの記録</button>${M && !M.over ? '<button class="btn sub" id="tBack">ゲームに戻る</button>' : ''}</div>
       <p class="note" style="text-align:center;margin-top:10px">操作：クリック または 矢印キー＋スペース。Z＝ストック、X＝切り札、Esc＝メニュー</p></div>`, 'title');
+    // ふわふわ動いているコマを押すと、コマの柄（マーク）が順に切り替わる。選んだ柄はそのまま試合に使う
+    const tm = $('#tMarks');
+    const nextMarks = () => { const ks = Object.keys(Icons.SETS); S.markSet = ks[(ks.indexOf(S.markSet) + 1) % ks.length]; saveSettings(); tm.innerHTML = titleIcons(); $('#tMarkName').textContent = `コマの柄：${setName()}（上のコマを押すと切り替え）`; if (M) render(); };
+    tm.onclick = nextMarks; tm.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); nextMarks(); } };
     const tt = $('#tTall'); if (tt) tt.onclick = () => { const w = S.w; S.w = S.h; S.h = w; S.preset = 'custom'; saveSettings(); showTitle(); };
     document.querySelectorAll('.preset').forEach((b) => b.onclick = () => {
       const k = b.dataset.p; S.preset = k; if (PRESETS[k]) PRESETS[k].apply(S); saveSettings(); showTitle();
@@ -1547,7 +1592,7 @@
         ${row('逆転のゴールド7', '負けている側の番では、ゴールド7が「隣の多い場所」に隠れやすい', sw('catchUp', S.catchUp))}
         ${row('うらコマの隠れ直し先', 'ふつう：盤から無作為、4個以上の塊は2回まで引き直す／小さな塊を優先：ひとりぼっちか2〜3個の塊に隠れる', sel('relocSmall', [['', 'ふつう'], ['1', '小さな塊を優先']], S.relocSmall ? '1' : ''))}
         ${row('最初の先手をランダムに', 'オフなら1Pが先手', sw('randomFirst', S.randomFirst))}
-        ${row('先手をラウンドごとに交代', 'オフなら毎ラウンド同じ人が先手', sw('alternateFirst', S.alternateFirst))}
+        ${row('2ラウンド目からの先手', '何ラウンドか勝つまで続けるとき', sel('firstRule', [['alternate', '交互'], ['loser', '前のラウンドで負けた側（引き分けなら交互）'], ['same', '毎回同じ']], S.firstRule || 'alternate'))}
         ${row('時間がだんだん短く', '手番が進むごとに制限時間が0.5秒ずつ短く（最短4秒）', sw('timerSpeedup', S.timerSpeedup))}
         ${row('ひとりモードを「今日の盤面」に', '日付で盤面が決まる。毎日1回の記録あそび', sw('daily', S.daily))}
       </div>
@@ -1630,6 +1675,7 @@
   sndBtn.onclick = () => { S.muted = !S.muted; Sfx.setMuted(S.muted); saveSettings(); setSnd(); Sfx.ensure(); };
   let lastWrap = '';
   const relayout = () => {
+    if (legendCovering) return; // 盤を隠している間は大きさを計算しない
     const w = $('#boardWrap'); const key = w.clientWidth + 'x' + w.clientHeight;
     if (!M || key === lastWrap) return; lastWrap = key;
     if (CV) { relayoutNow(); return; }
@@ -1638,12 +1684,12 @@
   $('#boardWrap').addEventListener('scroll', () => req());
   $('#boardWrap').addEventListener('wheel', (e) => { if (CV && (e.ctrlKey || e.metaKey)) { e.preventDefault(); zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15); } }, { passive: false });
   $('#bZin').onclick = () => zoomBy(1.25); $('#bZout').onclick = () => zoomBy(0.8); $('#bZfit').onclick = () => zoomBy(0);
-  window.addEventListener('resize', relayout);
+  window.addEventListener('resize', () => { applyLegendCover(); relayout(); });
   if (window.ResizeObserver) new ResizeObserver(relayout).observe($('#boardWrap'));
   document.addEventListener('contextmenu', (e) => { if (targeting) { e.preventDefault(); cancelTargeting(); msg(''); } });
 
   // 自動テスト用
-  window.__ura = { get M() { return M; }, get busy() { return busy; }, get canvas() { return !!CV; }, clickTile: (x, y) => { const t = M && Ura.getT(M.state, x, y); if (t) onTileClick(els.get(t.id)); }, startMatch, showTitle, fireworks, get log() { return LOG; }, settings: () => S, setSettings: (o) => { Object.assign(S, o); saveSettings(); }, els };
+  window.__ura = { get M() { return M; }, get busy() { return busy; }, get canvas() { return !!CV; }, clickTile: (x, y) => { const t = M && Ura.getT(M.state, x, y); if (t) onTileClick(els.get(t.id)); }, startMatch, showTitle, fireworks, get legendCovering() { return legendCovering; }, get timerLeft() { return timerLeft; }, get timerPaused() { return timerPaused; }, get log() { return LOG; }, settings: () => S, setSettings: (o) => { Object.assign(S, o); saveSettings(); }, els };
 
   showTitle();
 })();
