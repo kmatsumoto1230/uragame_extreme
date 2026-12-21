@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>うらがめ EXTREME</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <h1>うらがめ</h1>
+    <button class="tbtn" id="bMenu">メニュー</button>
+    <button class="tbtn" id="bSet">設定</button>
+    <button class="tbtn" id="bRule">ルール</button>
+    <span class="sp"></span>
+    <span class="zoomctl"><button class="tbtn" id="bZout" title="縮小">－</button><span id="zoomLbl"></span><button class="tbtn" id="bZin" title="拡大">＋</button><button class="tbtn" id="bZfit" title="画面に合わせる">全体</button></span>
+    <button class="tbtn" id="bSnd">🔊</button>
+  </div>
+  <div id="hud"></div>
+  <div id="main">
+    <div id="boardWrap">
+      <div id="boardFrame">
+        <div id="board"></div>
+        <div id="fx"></div>
+        <div id="cursor"></div>
+      </div>
+    </div>
+    <aside id="legend"></aside>
+  </div>
+  <div id="msg"></div>
+</div>
+<div id="overlay"></div>
+<script src="engine.js"></script>
+<script src="moves_table.js"></script>
+<script src="icons.js"></script>
+<script src="audio.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
