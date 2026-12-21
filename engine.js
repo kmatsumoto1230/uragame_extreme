@@ -28,7 +28,7 @@
     CHEST:     { name: 'たからばこ', rate: 0.45, min: 0, short: '1点とって、アイテムを1つストック（持っていれば上書き）' },
     BOMB:      { name: 'ばくだん', rate: 0.3, min: 0, short: 'まわり8マス（3×3）を吹き飛ばす。吹き飛んだうらコマはこなごなで隠れ直さない（ゴールド7が0個になるときだけ1個隠れ直す）' },
     ROOK:      { name: 'じゅうじロケット', rate: 0.25, min: 0, short: '上下左右にロケットが飛んで、縦と横の線上のコマを全部消す' },
-    RAINBOW:   { name: 'にじ', rate: 0.35, min: 0, short: 'どの柄にもなれる。隣でいちばん大きくつながる柄になって消える' },
+    RAINBOW:   { name: 'ばけばけにじ', rate: 0.35, min: 0, short: 'どの柄にもなれる。隣でいちばん大きくつながる柄になって消える' },
     HOURGLASS: { name: 'すなどけい', rate: 0.25, min: 0, short: '1点とって、手数が1回ふえる（ひとりモードは1手もどる）' },
     SKULL:     { name: 'ドクロ', rate: 0.2, min: 0, short: 'めくった人は3点うしなう（ひとりモードは2手ふえる）' },
     MAGNET:    { name: 'ひきよせマグネ', rate: 0.25, min: 0, short: '同じ縦の列でいちばん多い柄を全部引き寄せて消す' },
@@ -43,9 +43,9 @@
   const SPECIAL_KEYS = Object.keys(SPECIALS);
 
   const ITEMS = {
-    AGAIN:  { name: '2どめくり', short: 'このターンは、揃っても揃わなくても2回めくれる', target: 0 },
-    LUCKY7: { name: '7よびこみ', short: '次にめくったコマが必ずゴールド7になる', target: 0, noTrump: true, chestWeight: 3 }, // 切り札にすると強すぎるので切り札からは外し、たからばこでは3倍出やすくする（2人対戦で全アイテムありなら1/3）
-    DOUBLE: { name: 'ダブル', short: 'このターンの得点が2倍', target: 0, noSolo: true },
+    AGAIN:  { name: 'ふたごのてぶくろ', short: 'このターンは、揃っても揃わなくても2回めくれる', target: 0 },
+    LUCKY7: { name: '7つのきんのラッパ', short: '次にめくったコマが必ずゴールド7になる', target: 0, noTrump: true, chestWeight: 3 }, // 切り札にすると強すぎるので切り札からは外し、たからばこでは3倍出やすくする（2人対戦で全アイテムありなら1/3）
+    DOUBLE: { name: 'ばいばいキノコ', short: 'このターンの得点が2倍', target: 0, noSolo: true },
     GPEEK:  { name: 'きんののぞきめがね', short: '盤に隠れているゴールド7のうち、ランダムに1つの場所がわかる（みんなに見える）。使ったあともそのまま自分の番', target: 0 },
     PEEK:   { name: 'のぞきめがね', short: '選んだ場所のまわり3×3の裏をのぞける（みんなに見える）', target: 1 },
     SWAP:   { name: 'すりかえ手品', short: '隣り合う2つのコマの場所を入れ替える', target: 2 },
@@ -127,6 +127,8 @@
 
   // ---------- 盤面 ----------
   const STEAL_OTHERS = 0.75;
+  // コンボボーナス：n回目のコンボの上乗せは n の1.5乗を四捨五入（+1, +3, +5, +8, +11, +15, +19, +23, +27, +32…）。自然数より大きく、平方数より小さい
+  const comboBonusPts = (n) => Math.round(Math.pow(n, 1.5));
   const RAINBOW7_RATE = 0.01, RAINBOW7_MIN_TILES = 10;
   const GHOST_BACKFIRE = 0.05; // いたずらおばけが「きまぐれ」で、めくった本人にとりつく確率
   const SNAKE_DECAY = 0.8, SNAKE_MAX_MUL = 3; // コマへび：上限を超えた n 個目を食べる確率は 0.8^n、最大で上限の3倍
@@ -838,14 +840,17 @@
     const notes = [];
     if (pts > 0) {
       let mul = 1;
-      if (m.flags.double) { mul *= 2; notes.push('ダブル'); }
+      if (m.flags.double) { mul *= 2; notes.push('ばいばいキノコ'); }
       if (m.cfg.lastTurnDouble && isLastMove) { mul *= 2; notes.push('ラスト2倍'); }
       pts *= mul;
       if (m.cfg.comboBonus) {
-        if (m.lastScorer === p.idx) { p.combo = (p.combo || 0) + 1; pts += p.combo; notes.push('コンボ+' + p.combo); }
+        if (m.lastScorer === p.idx) { p.combo = (p.combo || 0) + 1; const cb = comboBonusPts(p.combo); pts += cb; notes.push(`${p.combo}コンボ+${cb}`); }
         else p.combo = 0;
       }
       m.lastScorer = p.idx;
+    } else if (m.cfg.comboBonus && !m.solo && m.lastScorer === p.idx) {
+      // 自分でめくって点が取れなかったらコンボは切れる
+      p.combo = 0; m.lastScorer = null;
     }
     const delta = pts + r.scoreDelta;
     if (m.solo) {
@@ -882,7 +887,7 @@
       if (m.solo) m.flips = Math.max(0, m.flips - 1);
       else { m.inBonus = true; out.bonusNext = true; out.bookBonus = true; }
     } else if (m.flags.again) {
-      // 2どめくり：揃っても揃わなくても、このターンはもう1回めくれる（手数は減らない）
+      // ふたごのてぶくろ：揃っても揃わなくても、このターンはもう1回めくれる（手数は減らない）
       m.flags.again = false; m.inBonus = true; out.bonusNext = true; out.againBonus = true;
       if (m.solo) m.flips = Math.max(0, m.flips - 1); // ひとりモードでは、2回目は数えない
     } else {
@@ -934,6 +939,16 @@
 
   // ---------- CPU ----------
   // 公開情報だけで考える（cheat=true なら裏を全部知っている）
+  // そのコマをめくって点が取れる確率（うらコマはドクロ以外は点になる。ふつうの柄は、となりに同じ柄があれば揃う）
+  function scoreProb(st, x, y, cheat, hs) {
+    const t = getT(st, x, y); if (!t) return 0;
+    let p = 0;
+    for (const [v, pr] of outcomesFor(st, t, cheat, hs)) {
+      if (typeof v === 'string') { if (v !== 'SKULL') p += pr; continue; }
+      if (DIR4.some(([dx, dy]) => { const u = getT(st, x + dx, y + dy); return u && vis(u) === v; })) p += pr;
+    }
+    return Math.min(1, p);
+  }
   function outcomesFor(st, t, cheat, hs) {
     const h = hid(t);
     if (cheat) return [[h, 1]];
@@ -1068,6 +1083,16 @@
       const top = evs.filter((e) => e.ev >= evs[0].ev - 1e-9);
       const e = top[randInt(rng, top.length)];
       return { kind: 'flip', x: e.x, y: e.y };
+    }
+    // コンボボーナスがあるとき（つよい以上）：確実に取れる小さな手でコンボをつなぐ値打ち、相手のコンボを切る値打ちを足す
+    if (m.cfg.comboBonus && !m.solo && level !== 'normal') {
+      const hs = hiddenSpecialCounts(st);
+      const mine = m.lastScorer === p.idx ? (p.combo || 0) + 1 : 0;
+      const theirs = o && m.lastScorer === o.idx ? (o.combo || 0) + 1 : 0;
+      const keep = mine ? comboBonusPts(mine) + 0.8 * comboBonusPts(mine + 1) : 0;
+      const cut = theirs ? 0.6 * comboBonusPts(theirs) : 0;
+      for (const e of evs) { const ps = scoreProb(st, e.x, e.y, cheat, hs); e.ev += ps * (keep + cut); }
+      evs.sort((a, b) => b.ev - a.ev);
     }
     if (level === 'strong') {
       const top = evs.filter((e) => e.ev >= evs[0].ev - 1e-9);

@@ -34,10 +34,10 @@
     ['縦長（スマホおすすめ）', ['stdP', 'waiP', 'hachaP']],
   ];
   const PRESETS = {
-    stdL: mkPreset('スタンダード', '横8×縦6・5種類・うらコマは少なめ（ゴールド7・たからばこ・ばくだん・にじ）・切り札なし', [8, 6], 5, SP_STD, 'low', 'NONE'),
+    stdL: mkPreset('スタンダード', '横8×縦6・5種類・うらコマは少なめ（ゴールド7・たからばこ・ばくだん・ばけばけにじ）・切り札なし', [8, 6], 5, SP_STD, 'low', 'NONE'),
     waiL: mkPreset('わいわい', '横10×縦8・6種類・うらコマ11種類・切り札あり（ふたりおそろい）', [10, 8], 6, SP_WAI, 'normal', 'RANDOM_SAME'),
     hachaL: mkPreset('はちゃめちゃ', '横14×縦10・6種類・うらコマ全種類を多めに・切り札あり（ふたりおそろい）・コンボとラスト2倍・レインボー7あり', [14, 10], 6, 'ALL', 'high', 'RANDOM_SAME', { comboBonus: true, lastTurnDouble: true, rainbow7: true }),
-    stdP: mkPreset('スタンダード', '横6×縦8・5種類・うらコマは少なめ（ゴールド7・たからばこ・ばくだん・にじ）・切り札なし', [6, 8], 5, SP_STD, 'low', 'NONE'),
+    stdP: mkPreset('スタンダード', '横6×縦8・5種類・うらコマは少なめ（ゴールド7・たからばこ・ばくだん・ばけばけにじ）・切り札なし', [6, 8], 5, SP_STD, 'low', 'NONE'),
     waiP: mkPreset('わいわい', '横8×縦10・6種類・うらコマ11種類・切り札あり（ふたりおそろい）', [8, 10], 6, SP_WAI, 'normal', 'RANDOM_SAME'),
     hachaP: mkPreset('はちゃめちゃ', '横10×縦14・6種類・うらコマ全種類を多めに・切り札あり（ふたりおそろい）・コンボとラスト2倍・レインボー7あり', [10, 14], 6, 'ALL', 'high', 'RANDOM_SAME', { comboBonus: true, lastTurnDouble: true, rainbow7: true }),
   };
@@ -53,7 +53,7 @@
     if (!LEVELS[out.cpuLevel]) out.cpuLevel = 'normal';
     if (!LEVELS[out.cpuLevel1]) out.cpuLevel1 = 'strong';
     if (fresh) { const k = isPortrait() ? 'stdP' : 'stdL'; out.preset = k; PRESETS[k].apply(out); } // はじめて開いたときは、画面に合わせたスタンダード
-    if (Ura.ITEMS[out.trump] && Ura.ITEMS[out.trump].noTrump) out.trump = 'RANDOM'; // 7よびこみは切り札から外した
+    if (Ura.ITEMS[out.trump] && Ura.ITEMS[out.trump].noTrump) out.trump = 'RANDOM'; // 7つのきんのラッパは切り札から外した
     return out;
   }
   function saveSettings() { try { localStorage.setItem(LS_SET, JSON.stringify(S)); } catch (e) { /* 保存できなくても遊べる */ } }
@@ -869,9 +869,9 @@
     SNAKE: 'くねくね進んでコマを{n}個ぱくぱく！ どっちへ行くかはへびまかせ！',
   };
   const AORI_ITEM = {
-    AGAIN: 'このターンは2回めくれる！ 揃っても揃わなくてもおかわりだ！',
-    LUCKY7: '次にめくるコマは必ずゴールド7！ たからばこから出やすいぞ！',
-    DOUBLE: 'このターンの得点が2倍！ 大きなつながりで使え！',
+    AGAIN: 'ふたごの手でつまんで、このターンは2回めくれる！ 揃っても揃わなくてもおかわりだ！',
+    LUCKY7: '7つのラッパでゴールド7を呼びよせろ！ 次にめくるコマは必ずゴールド7！',
+    DOUBLE: 'たべると点がばいばい！ このターンの得点が2倍！',
     PEEK: 'まわり9マスの裏をこっそりのぞき見！',
     GPEEK: 'かくれたゴールド7をひとつ見つけ出す！ ただし相手にもまる見えだ！',
     SWAP: 'ワン・ツー・スリー！ となりのコマとすりかえて、つながりを作れ！',
@@ -970,7 +970,7 @@
         $('#mt' + i).textContent = `のこり ${Math.max(0, p.movesLeft)} 手`;
         const fl = $('#fl' + i);
         const flags = [];
-        if (cp === p && !M.over) { if (M.flags.double) flags.push('×2'); if (M.flags.lucky7) flags.push('7よびこみ'); if (M.flags.again) flags.push('2どめくり'); if (M.inBonus) flags.push('もう1回！'); }
+        if (cp === p && !M.over) { if (M.flags.double) flags.push('×2'); if (M.flags.lucky7) flags.push('ラッパ'); if (M.flags.again) flags.push('てぶくろ'); if (M.inBonus) flags.push('もう1回！'); }
         if (!M.over && M.cursed && M.cursed[i]) flags.push('おばけ付き');
         else if (!M.over && M.cursedNext && M.cursedNext[i]) flags.push('次の番おばけ付き');
         fl.style.display = flags.length ? '' : 'none'; fl.textContent = flags.join(' ');
@@ -1353,7 +1353,7 @@
     if (S.commentary) msg(comment(r, pIdx) + lostNote(r.result.lost)); else msg('');
     render(); updateHud();
     if (r.bookBonus) { const [bx, by] = boardCenter(); popup('もう1回！', bx, by, 'gold', 1200); sfx.item(); msg(`<b>おそろいスプレーのごほうび</b>：${M.players[pIdx].name} はもう1回めくれる（手数は減らない）`); }
-    else if (r.againBonus) { const [bx, by] = boardCenter(); popup('もう1回！', bx, by, 'gold', 1000); sfx.item(); msg(`<b>2どめくり</b>：${M.players[pIdx].name} はもう1回めくれる（手数は減らない）`); }
+    else if (r.againBonus) { const [bx, by] = boardCenter(); popup('もう1回！', bx, by, 'gold', 1000); sfx.item(); msg(`<b>ふたごのてぶくろ</b>：${M.players[pIdx].name} はもう1回めくれる（手数は減らない）`); }
     if (r.earlyEnd) msg('もう誰も消せる並びがないので、ラウンド終了です');
     if (r.roundOver && Ura.tileCount(M.state) === 0) { const [bx, by] = boardCenter(); popup('全消し！', bx, by, 'gold', 1400); if (!M.solo) sfx.fanfare(); }
     if (r.roundOver) { await sleep(550); if (tok === runToken) roundEnd(); return; }
@@ -1668,7 +1668,7 @@
       <h3>追加ルール（Claudeの提案・オンオフ）</h3><div class="form">
         ${row('レインボー7', '盤に10枚以上あるときにゴールド7を引くと、1%でレインボー7に昇華。ルーレットで選ばれた柄のコマを盤からぜんぶ消す', sw('rainbow7', S.rainbow7))}
         ${row('連鎖', '消えたあとに落ちてきたコマが、3つ以上の新しいつながりを作ると自動で消えて追加点（2段目まで。落ちていない遠くの塊は消えない）', sw('cascade', S.cascade))}
-        ${row('コンボボーナス', '自分が続けて点を取ると +1, +2…と上乗せ', sw('comboBonus', S.comboBonus))}
+        ${row('コンボボーナス', '自分が続けて点を取ると +1, +3, +5, +8, +11…と上乗せ（n回目は n の1.5乗）', sw('comboBonus', S.comboBonus))}
         ${row('ラスト1手は2倍', '最後の1手で大逆転が起きやすくなる', sw('lastTurnDouble', S.lastTurnDouble))}
         ${row('逆転のゴールド7', '負けている側の番では、ゴールド7が「隣の多い場所」に隠れやすい', sw('catchUp', S.catchUp))}
         ${row('うらコマの隠れ直し先', 'ふつう：盤から無作為、4個以上の塊は2回まで引き直す／小さな塊を優先：ひとりぼっちか2〜3個の塊に隠れる', sel('relocSmall', [['', 'ふつう'], ['1', '小さな塊を優先']], S.relocSmall ? '1' : ''))}
