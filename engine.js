@@ -1003,7 +1003,9 @@
     const cheat = level === 'cheat';
     const o = opp(m);
     // アイテム
-    if (!m.solo && m.cursed && m.cursed[p.idx] && level !== 'weak') {
+    // 強さ：よわい＝ほとんど適当／ふつう＝ときどき適当・ときどき2番手／つよい＝いちばん点が期待できる手／もっとつよい・イカサマ＝相手の次の1手まで読む
+    const careless = level === 'weak' ? 0.85 : level === 'normal' ? 0.45 : 0; // 適当にめくる割合
+    if (!m.solo && m.cursed && m.cursed[p.idx] && level !== 'weak' && !(level === 'normal' && rng() < 0.5)) {
       // いたずらおばけにとりつかれている番：取った点は相手のものになるので、なるべく取らない手を選ぶ（アイテムも使わない）
       const evs0 = allEvals(st, cheat, true);
       if (!evs0.length) return null;
@@ -1016,8 +1018,8 @@
     if (it) return it;
     const evs = allEvals(st, cheat, level !== 'weak');
     if (!evs.length) return null;
+    if (careless && rng() < careless) { const e = evs[randInt(rng, evs.length)]; return { kind: 'flip', x: e.x, y: e.y }; }
     if (level === 'weak') {
-      if (rng() < 0.55) { const e = evs[randInt(rng, evs.length)]; return { kind: 'flip', x: e.x, y: e.y }; }
       // 確実に取れる手（表に戻す等）だけ見る
       const det = evs.filter((e) => { const t = getT(st, e.x, e.y); return known(t); }).sort((a, b) => b.ev - a.ev);
       if (det.length && det[0].ev > 0) return { kind: 'flip', x: det[0].x, y: det[0].y };
@@ -1025,11 +1027,18 @@
     }
     evs.sort((a, b) => b.ev - a.ev);
     if (level === 'normal') {
+      // ふつう：いちばん良い手を見落として、上位のどれかを選ぶことがある
+      if (rng() < 0.4) { const e = evs[randInt(rng, Math.min(evs.length, 6))]; return { kind: 'flip', x: e.x, y: e.y }; }
       const top = evs.filter((e) => e.ev >= evs[0].ev - 1e-9);
       const e = top[randInt(rng, top.length)];
       return { kind: 'flip', x: e.x, y: e.y };
     }
-    // strong / cheat：相手の次の1手を引いて考える
+    if (level === 'strong') {
+      const top = evs.filter((e) => e.ev >= evs[0].ev - 1e-9);
+      const e = top[randInt(rng, top.length)];
+      return { kind: 'flip', x: e.x, y: e.y };
+    }
+    // expert（もっとつよい）/ cheat：相手の次の1手を引いて考える
     const oppHasMove = o && (o.movesLeft > 0);
     const lam = oppHasMove ? 0.8 : 0;
     const big = tileCount(st) > 400; // 大きな盤では読む候補を絞って軽くする
@@ -1060,7 +1069,7 @@
 
   function tryItem(m, rng) {
     const st = m.state; const p = cur(m); const level = p.level;
-    if (level === 'weak' && rng() < 0.6) return null;
+    if ((level === 'weak' && rng() < 0.8) || (level === 'normal' && rng() < 0.4)) return null; // 弱いほどアイテムを使い忘れる
     const cheat = level === 'cheat';
     const slots = [];
     if (canUse(m, 'stock')) slots.push(['stock', p.stock]);
