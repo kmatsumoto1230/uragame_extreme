@@ -282,6 +282,7 @@
     }
     if (opt.force !== undefined) setHid(t, opt.force);
     st._lost = []; st._lab = null; st._forceR7 = !!opt.forceRainbow7 || !!st._testR7; // _testR7 は画面のテスト用
+    st._noR7 = !!opt.forceG7; // 7つのきんのラッパで呼んだゴールド7は、レインボー7に昇華しない
     const val = hid(t);
     if (isSpecial(val)) {
       ev.push({ type: 'flip', id: t.id, to: val, special: true });
@@ -417,7 +418,7 @@
       }
       // レインボー7：盤に10枚以上あるとき、1%でゴールド7が昇華する。ルーレットは「いま盤に見えている柄」の種類で等分され、
       // 止まった柄のコマを盤からぜんぶ消す（得点はふつうと同じく消えた枚数。レインボー7自身の1点を含む）
-      const r7 = st.cfg.rainbow7 && tileCount(st) >= RAINBOW7_MIN_TILES && (st._forceR7 || st.rng() < RAINBOW7_RATE);
+      const r7 = st.cfg.rainbow7 && !st._noR7 && tileCount(st) >= RAINBOW7_MIN_TILES && (st._forceR7 || st.rng() < RAINBOW7_RATE);
       st._forceR7 = false;
       if (r7) {
         const faces = [];

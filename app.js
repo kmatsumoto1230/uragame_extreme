@@ -1697,7 +1697,7 @@
       ${row('切り札（両者が1試合に1回）', '', sel('trump', [['NONE', 'なし'], ['RANDOM_SAME', 'ランダム（ふたりおそろい）'], ['RANDOM', 'ランダム（それぞれ別）']].concat(Ura.ITEM_KEYS.filter((k) => !Ura.ITEMS[k].noTrump).map((k) => [k, Ura.ITEMS[k].name])), S.trump))}</div>
       <p class="note">たからばこから出るアイテム：</p><div class="form">${itRows}</div>
       <h3>追加ルール（Claudeの提案・オンオフ）</h3><div class="form">
-        ${row('レインボー7', '盤に10枚以上あるときにゴールド7を引くと、1%でレインボー7に昇華。ルーレットで選ばれた柄のコマを盤からぜんぶ消す', sw('rainbow7', S.rainbow7))}
+        ${row('レインボー7', '盤に10枚以上あるときにゴールド7を引くと、1%でレインボー7に昇華。ルーレットで選ばれた柄のコマを盤からぜんぶ消す（7つのきんのラッパで呼んだゴールド7は昇華しない）', sw('rainbow7', S.rainbow7))}
         ${row('連鎖', '消えたあとに落ちてきたコマが、3つ以上の新しいつながりを作ると自動で消えて追加点（2段目まで。落ちていない遠くの塊は消えない）', sw('cascade', S.cascade))}
         ${row('コンボボーナス', '自分が続けて点を取ると +1, +3, +5, +8, +11…と上乗せ（n回目は n の1.5乗）', sw('comboBonus', S.comboBonus))}
         ${row('ラスト1手は2倍', '最後の1手で大逆転が起きやすくなる', sw('lastTurnDouble', S.lastTurnDouble))}
