@@ -742,6 +742,17 @@
       for (const [id, x, y] of e.pos) { const el = els.get(id); if (el) setPos(el, x, y); }
       await sleep(300);
     },
+    async gpeek(e) {
+      // 見つけたゴールド7のコマが金色に光り、右下の札にゴールド7が出る（みんなに見える）
+      sfx.peek();
+      const el = els.get(e.id); if (!el) return;
+      const [cx, cy] = center(el); particles(cx, cy, '#ffd54f', 14);
+      await flipAnim(el, Icons.gold7, () => el.classList.add('goldglow'), 260);
+      popup('ゴールド7はここ！', cx, cy - s * 0.6, 'gold', 1600);
+      await sleep(900 * A());
+      el.classList.remove('goldglow');
+      await flipAnim(el, faceHTML(Ura.vis(Ura.getT(M.state, e.x, e.y))), () => {}, 200);
+    },
     async peek(e) {
       sfx.peek();
       // まわり3×3のコマが少しのあいだ裏返って裏の柄を見せ、また表に戻る。裏の柄は右下の小さな絵に残る
@@ -862,6 +873,7 @@
     LUCKY7: '次にめくるコマは必ずゴールド7！ たからばこから出やすいぞ！',
     DOUBLE: 'このターンの得点が2倍！ 大きなつながりで使え！',
     PEEK: 'まわり9マスの裏をこっそりのぞき見！',
+    GPEEK: 'かくれたゴールド7をひとつ見つけ出す！ ただし相手にもまる見えだ！',
     SWAP: 'ワン・ツー・スリー！ となりのコマとすりかえて、つながりを作れ！',
     STEAL: 'ニャッ！ あいてのストックをこっそりいただきだ！',
     BOMB: '好きな場所にばくだんを投げこめ！ まわり3×3がドカーン！',
@@ -1123,6 +1135,7 @@
     let s = `   ${M.solo ? '' : (pIdx + 1) + 'P '}アイテム「${Ura.ITEMS[it].name}」（${slot === 'trump' ? '切り札' : 'ストック'}）`;
     if (targets) s += ' ' + (targets.length > 2 ? at(targets[0], targets[1]) + '↔' + at(targets[2], targets[3]) : at(targets[0], targets[1]));
     const pk = res.events.find((e) => e.type === 'peek'); if (pk) s += ` ${pk.ids.length}枚の裏が見えた`;
+    const gp = res.events.find((e) => e.type === 'gpeek'); if (gp) s += ` ゴールド7は${at(gp.x, gp.y)}にあると見えた`;
     const st = res.events.find((e) => e.type === 'steal'); if (st) s += ` ${st.item ? Ura.ITEMS[st.item].name : 'なし'}をうばった`;
     if (it === 'BOMB') { const rm = res.events.find((e) => e.type === 'remove'); s += ` ${rm ? rm.ids.length : 0}枚消し +${res.points}`; }
     logLine(s + `  [${scoreStr()}]`);

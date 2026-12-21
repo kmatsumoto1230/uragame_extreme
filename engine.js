@@ -46,6 +46,7 @@
     AGAIN:  { name: '2どめくり', short: 'このターンは、揃っても揃わなくても2回めくれる', target: 0 },
     LUCKY7: { name: '7よびこみ', short: '次にめくったコマが必ずゴールド7になる', target: 0, noTrump: true, chestWeight: 3 }, // 切り札にすると強すぎるので切り札からは外し、たからばこでは3倍出やすくする（2人対戦で全アイテムありなら1/3）
     DOUBLE: { name: 'ダブル', short: 'このターンの得点が2倍', target: 0, noSolo: true },
+    GPEEK:  { name: 'きんののぞきめがね', short: '盤に隠れているゴールド7のうち、ランダムに1つの場所がわかる（みんなに見える）。使ったあともそのまま自分の番', target: 0 },
     PEEK:   { name: 'のぞきめがね', short: '選んだ場所のまわり3×3の裏をのぞける（みんなに見える）', target: 1 },
     SWAP:   { name: 'すりかえ手品', short: '隣り合う2つのコマの場所を入れ替える', target: 2 },
     STEAL:  { name: 'どろぼうネコ', short: '相手のストックしているアイテムをうばう', target: 0, noSolo: true, needsOpponentStock: true },
@@ -715,6 +716,8 @@
   function cur(m) { return m.players[m.turn]; }
   function opp(m) { return m.players.length > 1 ? m.players[1 - m.turn] : null; }
 
+  // 盤に隠れていて、まだ裏が知られていないゴールド7のコマ
+  function unseenG7(st) { const out = []; forEachTile(st, (t, x, y) => { if (hid(t) === 'G7' && t.seen !== 'G7') out.push([t, x, y]); }); return out; }
   function canUse(m, slot) {
     if (m.over) return false;
     const p = cur(m);
@@ -723,6 +726,7 @@
     if (it === 'STEAL') { const o = opp(m); return !!(o && o.stock); }
     if (it === 'SWAP' && tileCount(m.state) < 2) return false;
     if (it === 'BOMB' && tileCount(m.state) < 1) return false;
+    if (it === 'GPEEK' && !unseenG7(m.state).length) return false; // まだ知られていないゴールド7が盤にないときは使えない
     if ((it === 'AGAIN' && m.flags.again) || (it === 'LUCKY7' && m.flags.lucky7) || (it === 'DOUBLE' && m.flags.double)) return false;
     return true;
   }
@@ -733,7 +737,14 @@
     const p = cur(m); const st = m.state;
     const it = slot === 'stock' ? p.stock : p.trump;
     const ev = [];
-    if (it === 'PEEK') {
+    if (it === 'GPEEK') {
+      // きんののぞきめがね：まだ知られていないゴールド7のうち、ランダムに1つの裏をみんなに見せる
+      const list = unseenG7(st);
+      if (!list.length) return { error: 'まだ見つかっていないゴールド7が盤にありません' };
+      const [t, gx, gy] = list[randInt(st.rng, list.length)];
+      t.seen = 'G7';
+      ev.push({ type: 'gpeek', id: t.id, x: gx, y: gy });
+    } else if (it === 'PEEK') {
       if (!targets) return { needTarget: 1, item: it };
       const [cx, cy] = targets; const ids = [];
       for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
@@ -1039,6 +1050,11 @@
     const evs = allEvals(st, cheat, level !== 'weak');
     if (!evs.length) return null;
     if (careless && rng() < careless) { const e = evs[randInt(rng, evs.length)]; return { kind: 'flip', x: e.x, y: e.y }; }
+    if (level !== 'weak') {
+      // 場所がばれているゴールド7（きんののぞきめがね等）は、放っておくと相手に取られるので先に取る
+      let g = null; forEachTile(st, (t, x, y) => { if (!g && t.seen === 'G7' && hid(t) === 'G7') g = [x, y]; });
+      if (g) return { kind: 'flip', x: g[0], y: g[1] };
+    }
     if (level === 'weak') {
       // 確実に取れる手（表に戻す等）だけ見る
       const det = evs.filter((e) => { const t = getT(st, e.x, e.y); return known(t); }).sort((a, b) => b.ev - a.ev);
@@ -1125,6 +1141,7 @@
         const e = getEvs()[0];
         if (best && (bn >= Math.max(conservative ? 9 : 7, Math.min(9, e.ev + 2)) || lastMove)) return { kind: 'item', slot, targets: best };
       }
+      if (it === 'GPEEK' && unseenG7(st).length) return { kind: 'item', slot }; // 見つけたゴールド7はそのまま自分で取りにいく
       if (it === 'PEEK') {
         // 分からない裏がいちばん多い場所
         let best = null, bn = 0;
