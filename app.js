@@ -1626,7 +1626,7 @@
         <div class="pg"><span class="pgl">自分で決める</span><span class="presets"><button class="preset ${S.preset === 'custom' ? 'on' : ''}" data-p="custom">カスタム（設定どおり）</button>${PRESETS.classic ? `<button class="preset ${S.preset === 'classic' ? 'on' : ''}" data-p="classic" title="${PRESETS.classic.desc}">${PRESETS.classic.label}</button>` : ''}</span></div></div>
       <p class="note" style="text-align:center" id="tDesc">${S.preset === 'custom' || !PRESETS[S.preset] ? '設定画面の内容で遊びます' : PRESETS[S.preset].desc}</p>
       ${isPortrait() && S.w > S.h ? `<div class="tallTip">縦長の画面なので、盤も縦長（横${S.h}×縦${S.w}）にするとコマが大きく見えます <button class="btn sub" id="tTall">縦長にする</button></div>` : ''}
-      <div class="titleTile"><div class="ttl">CPUの強さ</div><div class="lvBtns" id="tLvBtns">${titleLevelKeys().map((k) => `<button class="lvBtn ${S.cpuLevel === k ? 'on' : ''}${k.startsWith('sfc') ? ' sfc' : ''}" data-lv="${k}" aria-pressed="${S.cpuLevel === k}">${LEVELS[k].replace(/（.*/, '')}</button>`).join('')}</div></div>
+      <div class="titleTile"><div class="ttl">CPUの強さ</div><div class="lvBtns" id="tLvBtns">${titleLevelKeys().map((k) => `<button class="lvBtn ${S.cpuLevel === k ? 'on' : ''}${['weak', 'normal', 'strong', 'expert', 'cheat'].includes(k) ? '' : ' alt'}" data-lv="${k}" aria-pressed="${S.cpuLevel === k}">${LEVELS[k].replace(/（.*/, '')}</button>`).join('')}</div></div>
       <div class="titleTile"><div class="ttl">盤の大きさ</div><select id="tSize" class="bigSel">${titleSizeOptions()}</select></div>
       <div class="modes">
         <div class="mode" role="button" tabindex="0" data-m="cpu"><b>CPUと対戦</b><span>強さ：<span id="tLvName">${LEVELS[S.cpuLevel] || ''}</span>（上で選べます）</span></div>

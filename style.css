@@ -328,7 +328,7 @@ body.phoneLegend #legend .lghead button { padding: 4px 10px; font-size: 13px; }
 .titleTile .ttl { font-size: 13px; color: var(--gold); font-weight: bold; margin-bottom: 6px; }
 .lvBtns { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; }
 .lvBtn { min-height: 46px; border-radius: 10px; border: 2px solid rgba(255,255,255,.18); background: var(--panel2); font-size: 15px; font-weight: bold; padding: 6px 4px; }
-.lvBtn.sfc { font-size: 13px; font-weight: normal; }
+.lvBtn.alt { font-size: 13px; font-weight: normal; }
 .lvBtn.on { border-color: var(--gold); background: rgba(255,213,79,.22); color: #fff; box-shadow: 0 0 0 2px rgba(255,213,79,.35); }
 .bigSel { width: 100%; min-height: 48px; font-size: 17px; padding: 8px 10px; border-radius: 10px; background: #1b3346; color: var(--text); border: 2px solid rgba(255,255,255,.2); }
 .mode select { min-height: 40px; font-size: 15px; }
