@@ -38,7 +38,7 @@
     GHOST:     { name: 'いたずらおばけ', rate: 0.25, min: 0, short: '1点とって、相手にとりつく。相手が次の番に取った点は、ぜんぶ自分のものになる（ひとりモードでは1点だけ）' },
     NAMAZU:    { name: 'ぐらぐらナマズ', rate: 0.2, min: 0, short: '1点とって、盤をぐらぐらゆらす。高い列のてっぺんのコマが低い列へ落ちてきて、どの列も高さの差が1以内になるまで平らにならされる。動いたコマは、わかっていた裏もわからなくなる' },
     FUJIN:     { name: 'びゅうびゅう風神', rate: 0.2, min: 0, short: '1点とって、右から突風をふかせる。右のほうの列のコマが吹き飛ばされて、左の列から順に盤の高さいっぱいまで積まれ、盤が左に寄って縦長になる。動いたコマは、わかっていた裏もわからなくなる' },
-    SNAKE:     { name: 'コマへび', rate: 0.3, min: 0, short: 'めくった場所から、来た道を戻らずにくねくね進んでコマを食べる（食べる数はおそろいスプレーの上限と同じ）' },
+    SNAKE:     { name: 'コマへび', rate: 0.3, min: 0, short: 'めくった場所から、来た道を戻らずにくねくね進んでコマを食べる。おそろいスプレーの上限の数までは必ず食べ、そのあとは上限の3倍まで、1個ごとに80%・64%・51%…と確率を下げながら食べ続ける' },
   };
   const SPECIAL_KEYS = Object.keys(SPECIALS);
 
@@ -125,6 +125,7 @@
 
   // ---------- 盤面 ----------
   const STEAL_OTHERS = 0.75;
+  const SNAKE_DECAY = 0.8, SNAKE_MAX_MUL = 3; // コマへび：上限を超えた n 個目を食べる確率は 0.8^n、最大で上限の3倍
   function specialCounts(cfg, rng, area) {
     const f = area / 48 * (cfg.density == null ? 1 : cfg.density);
     const out = {};
@@ -509,18 +510,22 @@
       return;
     }
     if (sp === 'SNAKE') {
-      // めくった場所から、来た道を戻らないランダムウォークでコマを食べる（数はおそろいスプレーの上限と同じ）
+      // めくった場所から、来た道を戻らないランダムウォークでコマを食べる。
+      // おそろいスプレーの上限の数までは必ず食べ、そのあとは上限の3倍まで、1個ごとに確率を下げながら食べ続ける
+      // （上限+1個目は80%、+2個目は64%、+3個目は51%…＝0.8のn乗。外れたらそこで止まる。平均は上限より約1.7個多い）
       const cap = bookCap(st);
+      const maxN = Number.isFinite(cap) ? cap * SNAKE_MAX_MUL : cap;
       const eaten = new Set([origin]); const path = [];
       let cx = x, cy = y, back = null;
-      for (let k = 0; k < cap; k++) {
+      for (let k = 0; k < maxN; k++) {
+        if (k >= cap && !(st.rng() < Math.pow(SNAKE_DECAY, k - cap + 1))) break;
         const opts = DIR4.filter(([dx, dy]) => !(back && dx === back[0] && dy === back[1])).filter(([dx, dy]) => { const u = getT(st, cx + dx, cy + dy); return u && !eaten.has(u.id); });
         if (!opts.length) break;
         const [dx, dy] = opts[randInt(st.rng, opts.length)];
         cx += dx; cy += dy; back = [-dx, -dy];
         const u = getT(st, cx, cy); eaten.add(u.id); path.push(u.id);
       }
-      ev.push({ type: 'snake', origin, path, cap });
+      ev.push({ type: 'snake', origin, path, cap, max: maxN });
       finishRemove([origin].concat(path));
       return;
     }
