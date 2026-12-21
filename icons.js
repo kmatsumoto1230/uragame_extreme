@@ -168,6 +168,7 @@
        <text x="46" y="70" text-anchor="middle" font-size="30" font-weight="900" fill="#ffeb3b" stroke="#b71c1c" stroke-width="2" font-family="Arial Black,Arial">5×5</text>
        <ellipse cx="30" cy="40" rx="9" ry="5" fill="#fff" opacity=".35" transform="rotate(-35 30 40)"/>`,
       rg('gBB', '#e57373', '#4a0000')),
+    KOZUCHI: S(`<defs><linearGradient id="gKz" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff59d"/><stop offset="1" stop-color="#ffa000"/></linearGradient></defs><rect x="46" y="44" width="10" height="48" rx="4" fill="#8d6e63" stroke="#4e342e" stroke-width="3" transform="rotate(-30 51 68)"/><g transform="rotate(-30 50 36)"><rect x="18" y="20" width="64" height="34" rx="14" fill="url(#gKz)" stroke="#a1700b" stroke-width="4"/><path d="M30 22 V52 M70 22 V52" stroke="#a1700b" stroke-width="3"/><circle cx="50" cy="37" r="7" fill="#e53935"/></g><ellipse cx="78" cy="80" rx="9" ry="6" fill="#ffd54f" stroke="#a1700b" stroke-width="2"/><ellipse cx="22" cy="84" rx="7" ry="5" fill="#ffd54f" stroke="#a1700b" stroke-width="2"/>`),
     SNAKE: S(`<path d="M14 80 C14 62 40 62 40 72 C40 84 64 86 64 70 C64 56 40 54 42 40 C44 26 70 24 76 34" stroke="url(#gSn)" stroke-width="14" fill="none" stroke-linecap="round"/>
        <ellipse cx="80" cy="34" rx="13" ry="10" fill="#7cb342" stroke="#33691e" stroke-width="2.5"/>
        <circle cx="83" cy="30" r="3" fill="#fff"/><circle cx="84" cy="30" r="1.6" fill="#000"/>

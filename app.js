@@ -621,6 +621,14 @@
       popup(`ぱくぱく ${e.path.length}個`, px, py, 'small', 900);
       await sleep(150);
     },
+    async kozuchi(e) {
+      // うちでのこづちを振ると、小判がこぼれて「もう1回！」
+      const el = els.get(e.origin); if (!el) return;
+      el.classList.add('goldglow'); sfx.chest();
+      const [cx, cy] = center(el); particles(cx, cy, '#ffd54f', 16);
+      if (CV) tween(el, { sc: 1.25 }, 160); else el.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-25deg)' }, { transform: 'rotate(15deg)' }, { transform: 'rotate(0)' }], { duration: 420 * A() });
+      await sleep(380);
+    },
     async book(e) {
       // おそろいスプレー：缶が出てきて、シャカシャカ振ってからシューッ
       const el = els.get(e.origin); if (!el) return;
@@ -867,6 +875,7 @@
     GHOST: 'ヒュ〜ドロ！ 相手にとりついて、次の番に取った点をぜんぶ横取りだ！',
     METEOR: '真下へまっさかさま！ 下のコマを全部つぶして、地面でドカーン！',
     SNAKE: 'くねくね進んでコマを{n}個ぱくぱく！ どっちへ行くかはへびまかせ！',
+    KOZUCHI: 'ふればもう1回！ 次で消せたらコンボが3段階アップ！',
   };
   const AORI_ITEM = {
     AGAIN: 'ふたごの手でつまんで、このターンは2回めくれる！ 揃っても揃わなくてもおかわりだ！',
@@ -1062,7 +1071,7 @@
   // ---------- 試合ログ ----------
   // Claude に貼って読んでもらう前提の、短い文字のログ。座標は (列,段)：列は左から1、段は下から1。
   // 盤の1マスは「見えている柄＋隠れている側」の2文字（例 31 = 表に3、裏に1。3G = 裏にゴールド7）。
-  const SP_CODE = { G7: 'G', X: 'X', BOOK: 'B', CHEST: 'C', BOMB: 'D', ROOK: 'R', RAINBOW: 'N', HOURGLASS: 'H', SKULL: 'S', MAGNET: 'M', COPY: 'P', BIGBOMB: 'Q', SNAKE: 'K', METEOR: 'E', GHOST: 'O', NAMAZU: 'Z', FUJIN: 'F' };
+  const SP_CODE = { G7: 'G', X: 'X', BOOK: 'B', CHEST: 'C', BOMB: 'D', ROOK: 'R', RAINBOW: 'N', HOURGLASS: 'H', SKULL: 'S', MAGNET: 'M', COPY: 'P', BIGBOMB: 'Q', SNAKE: 'K', KOZUCHI: 'U', METEOR: 'E', GHOST: 'O', NAMAZU: 'Z', FUJIN: 'F' };
   const SLOT_NAMES = ['さくらんぼ', 'プルーン', 'ベル', 'カエル', '赤い7', 'スイカ', 'レモン', 'BAR'];
   const code = (v) => (typeof v === 'string' ? (SP_CODE[v] || '?') : String(v + 1));
   const vname = (v) => (typeof v === 'string' ? (Ura.SPECIALS[v] ? Ura.SPECIALS[v].name : Ura.ITEMS[v] ? Ura.ITEMS[v].name : v) : '柄' + (v + 1));
@@ -1118,7 +1127,7 @@
       if (res.item) ex.push(`${Ura.ITEMS[res.item].name}を入手`);
       const q = res.events.find((e) => e.type === 'quake' || e.type === 'gust'); if (q) ex.push(`${q.moved.length}枚移動（裏は不明に）`);
       if (res.special === 'GHOST' && !M.solo) ex.push(r.ghostBackfire ? 'きまぐれで自分にとりついた' : `${2 - pIdx}Pにとりついた`);
-      if (r.bookBonus || r.againBonus) ex.push('もう1回');
+      if (r.bookBonus || r.againBonus || r.kozuchiBonus) ex.push('もう1回');
       if (ex.length) what += '（' + ex.join('、') + '）';
     } else if (res.matched) {
       what = `→${vname(hiddenBefore)} そろって${res.removed}枚消し`;
@@ -1352,7 +1361,8 @@
     if (S.fireworks && big >= 30) { await fireworks(big, M.solo ? '枚' : '点'); if (tok !== runToken) return; }
     if (S.commentary) msg(comment(r, pIdx) + lostNote(r.result.lost)); else msg('');
     render(); updateHud();
-    if (r.bookBonus) { const [bx, by] = boardCenter(); popup('もう1回！', bx, by, 'gold', 1200); sfx.item(); msg(`<b>おそろいスプレーのごほうび</b>：${M.players[pIdx].name} はもう1回めくれる（手数は減らない）`); }
+    if (r.kozuchiBonus) { const [bx, by] = boardCenter(); popup('うちでのこづち！ もう1回！', bx, by, 'gold', 1400); sfx.item(); msg(`<b>うちでのこづち</b>：${M.players[pIdx].name} はもう1回めくれる。消せたらコンボが3段階アップ！`); }
+    else if (r.bookBonus) { const [bx, by] = boardCenter(); popup('もう1回！', bx, by, 'gold', 1200); sfx.item(); msg(`<b>おそろいスプレーのごほうび</b>：${M.players[pIdx].name} はもう1回めくれる（手数は減らない）`); }
     else if (r.againBonus) { const [bx, by] = boardCenter(); popup('もう1回！', bx, by, 'gold', 1000); sfx.item(); msg(`<b>ふたごのてぶくろ</b>：${M.players[pIdx].name} はもう1回めくれる（手数は減らない）`); }
     if (r.earlyEnd) msg('もう誰も消せる並びがないので、ラウンド終了です');
     if (r.roundOver && Ura.tileCount(M.state) === 0) { const [bx, by] = boardCenter(); popup('全消し！', bx, by, 'gold', 1400); if (!M.solo) sfx.fanfare(); }
@@ -1639,7 +1649,7 @@
     const sizeOpts = ordered.map(([w, h]) => [w + 'x' + h, `横${w}×縦${h}（${w * h}マス）${w === 8 && h === 6 ? '・基本' : ''}${h > w ? '・縦長' : ''}${h > w && pt ? '（この画面におすすめ）' : ''}${w * h > CANVAS_MIN ? '・特大' : ''}`]).concat([['custom', '自由に入力']]);
     const inList = SIZES.some(([w, h]) => w === S.w && h === S.h);
     const recN = Ura.recommendedMoves(buildCfg(0));
-    const spRows = Ura.SPECIAL_KEYS.map((k) => `<div class="row"><span class="ic">${Icons.special[k]}</span><label>${Ura.SPECIALS[k].name}<small>${Ura.SPECIALS[k].short}</small></label>${sw('sp.' + k, S.specials[k])}</div>`).join('');
+    const spRows = Ura.SPECIAL_KEYS.map((k) => `<div class="row"><span class="ic">${Icons.special[k]}</span><label>${Ura.SPECIALS[k].name}<small>${Ura.SPECIALS[k].short}</small>${k === 'KOZUCHI' ? `<small id="kzNote" style="color:#ffab91">${S.comboBonus ? '' : 'いまはコンボボーナスがオフなので、盤には出ません'}</small>` : ''}</label>${sw('sp.' + k, S.specials[k])}</div>`).join('');
     const itRows = Ura.ITEM_KEYS.map((k) => `<div class="row"><span class="ic">${Icons.item[k]}</span><label>${Ura.ITEMS[k].name}<small>${Ura.ITEMS[k].short}</small></label>${sw('it.' + k, S.items[k])}</div>`).join('');
     overlay(`<div class="dlg" id="setDlg"><h2>設定</h2>
       <p class="note">変更は次の試合から反映されます。いずれかを変えるとプリセットは「カスタム」になります。</p>
@@ -1712,6 +1722,7 @@
         if (['size', 'kinds', 'movesAuto', 'cw', 'ch'].includes(k) || k.startsWith('sp.')) { const n = Ura.recommendedMoves(buildCfg(0)); const lab = el.closest('.dlg').querySelector('b'); if (lab) lab.textContent = n + '手'; }
         if (k === 'movesAuto') { const mi = $('#setDlg [data-k="moves"]'); if (mi) mi.disabled = !!v; }
         if (k === 'markSet' && M) render();
+        if (k === 'comboBonus') { const kn = $('#kzNote'); if (kn) kn.textContent = S.comboBonus ? '' : 'いまはコンボボーナスがオフなので、盤には出ません'; }
         if (k === 'showOther' && M) render();
         if (k === 'legend' && M) { buildLegend(); updateHud(); }
       });

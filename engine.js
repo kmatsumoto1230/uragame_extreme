@@ -39,6 +39,7 @@
     NAMAZU:    { name: 'ぐらぐらナマズ', rate: 0.2, min: 0, short: '1点とって、盤をぐらぐらゆらす。高い列のてっぺんのコマが低い列へ落ちてきて、どの列も高さの差が1以内になるまで平らにならされる。動いたコマは、わかっていた裏もわからなくなる' },
     FUJIN:     { name: 'びゅうびゅう風神', rate: 0.2, min: 0, short: '1点とって、右から突風をふかせる。右のほうの列のコマが吹き飛ばされて、左の列から順に盤の高さいっぱいまで積まれ、盤が左に寄って縦長になる。動いたコマは、わかっていた裏もわからなくなる' },
     SNAKE:     { name: 'コマへび', rate: 0.3, min: 0, short: 'めくった場所から、来た道を戻らずにくねくね進んでコマを食べる。おそろいスプレーの上限の数までは必ず食べ、そのあとは上限の3倍まで、1個ごとに80%・64%・51%…と確率を下げながら食べ続ける' },
+    KOZUCHI:   { name: 'うちでのこづち', rate: 0.2, min: 0, short: '1点とって、この番にもう1回めくれる。その1回でコマを消せたら、コンボを3段階進めたボーナスがつく（前の手がミスなら3連続分、前まで3連続なら6連続分）。ミスならコンボはふつうどおり切れる。コンボボーナスがオンのときだけ盤に出る' },
   };
   const SPECIAL_KEYS = Object.keys(SPECIALS);
 
@@ -59,7 +60,7 @@
     moves: 7,                 // 1人あたりの手数（0 なら自動）
     winsNeeded: 2,
     shiftCols: true,          // 空いた列を左へ詰める
-    specials: { G7: true, X: false, BOOK: false, CHEST: false, BOMB: false, ROOK: false, RAINBOW: false, HOURGLASS: false, SKULL: false, MAGNET: false, COPY: false, BIGBOMB: false, SNAKE: false, METEOR: false, GHOST: false, NAMAZU: false, FUJIN: false },
+    specials: { G7: true, X: false, BOOK: false, CHEST: false, BOMB: false, ROOK: false, RAINBOW: false, HOURGLASS: false, SKULL: false, MAGNET: false, COPY: false, BIGBOMB: false, SNAKE: false, KOZUCHI: false, METEOR: false, GHOST: false, NAMAZU: false, FUJIN: false },
     density: 1.0,             // うらコマの量の倍率
     respawn: true,            // ゴールド7以外のうらコマも消えたら再び隠れる
     items: { AGAIN: true, LUCKY7: true, DOUBLE: true, PEEK: true, SWAP: true, STEAL: true, BOMB: true },
@@ -140,6 +141,7 @@
     const steal = !!cfg.stealBoost;
     for (const k of SPECIAL_KEYS) {
       if (!cfg.specials[k] && !(steal && k === 'CHEST')) continue;
+      if (k === 'KOZUCHI' && !cfg.comboBonus) continue; // うちでのこづちはコンボボーナスがオンのときだけ出る
       const exp = SPECIALS[k].rate * f * (steal ? (k === 'CHEST' ? 2 : k === 'G7' ? 1 : STEAL_OTHERS) : 1);
       let n = Math.floor(exp);
       if (rng() < exp - n) n++;
@@ -553,6 +555,11 @@
       finishRemove([origin].concat(path));
       return;
     }
+    if (sp === 'KOZUCHI') {
+      ev.push({ type: 'kozuchi', origin });
+      finishRemove([origin]);
+      return;
+    }
     if (sp === 'BOOK') {
       ev.push({ type: 'book', origin });
       finishRemove([origin]);
@@ -686,7 +693,7 @@
     const same = m.round === 1 && cfg.trump === 'RANDOM_SAME' ? ksT[randInt(m.rng, ksT.length)] : null;
     if (m.round === 1) m.firstTurn = cfg.randomFirst && !m.solo ? randInt(m.rng, 2) : 0; // 1ラウンド目の先手（ランダムにもできる）
     m.players.forEach((p) => {
-      p.score = 0; p.movesLeft = mv; p.stock = null; p.combo = 0;
+      p.score = 0; p.movesLeft = mv; p.stock = null; p.combo = 0; p.streak = 0;
       if (m.round === 1 && same) { p.trumpUsed = false; p.trump = same; } else if (m.round === 1) {
         p.trumpUsed = false;
         if (cfg.trump === 'RANDOM' || (ITEMS[cfg.trump] && ITEMS[cfg.trump].noTrump)) {
@@ -707,7 +714,7 @@
     else if (rule === 'loser' && lastH && lastH.winner != null) m.turn = 1 - lastH.winner; // 前のラウンドの負けた側が先手
     else m.turn = 1 - m.roundFirst; // 交互（「負けた側」で引き分けのときも交互）
     m.roundFirst = m.turn;
-    m.cursed = [false, false]; m.cursedNext = [false, false];
+    m.cursed = [false, false]; m.cursedNext = [false, false]; m.kozuchiNext = null;
     m.flags = { again: false, lucky7: false, double: false };
     m.inBonus = false; m.over = false; m.flips = 0; m.turnsTaken = 0;
     m.lastScorer = null;
@@ -838,19 +845,30 @@
     m.flips++;
     let pts = r.points;
     const notes = [];
-    if (pts > 0) {
+    const isKozuchi = r.special === 'KOZUCHI';
+    const kozuchiNow = !m.solo && m.kozuchiNext === p.idx && !isKozuchi; // うちでのこづちのあとの追加の1手
+    if (!isKozuchi && m.kozuchiNext === p.idx) m.kozuchiNext = null;
+    if (pts > 0 && isKozuchi) {
+      // うちでのこづち自体の1点は、コンボを進めも切りもしない
+    } else if (pts > 0) {
       let mul = 1;
       if (m.flags.double) { mul *= 2; notes.push('ばいばいキノコ'); }
       if (m.cfg.lastTurnDouble && isLastMove) { mul *= 2; notes.push('ラスト2倍'); }
       pts *= mul;
-      if (m.cfg.comboBonus) {
-        if (m.lastScorer === p.idx) { p.combo = (p.combo || 0) + 1; const cb = comboBonusPts(p.combo); pts += cb; notes.push(`${p.combo}コンボ+${cb}`); }
-        else p.combo = 0;
+      // 連続して点を取った回数（streak）。コンボボーナスは streak が2回目から、n回目のコンボで n の1.5乗
+      const prev = m.lastScorer === p.idx ? (p.streak || 0) : 0;
+      if (kozuchiNow) {
+        // うちでのこづち：コンボを3段階進めた状態のボーナス（ミスのあとなら3連続分、3連続のあとなら6連続分）
+        p.streak = prev + 3; p.combo = p.streak - 1;
+        const cb = comboBonusPts(p.combo); pts += cb; notes.push(`うちでのこづち ${p.streak}連続+${cb}`);
+      } else {
+        p.streak = prev + 1; p.combo = p.streak - 1;
+        if (m.cfg.comboBonus && p.combo > 0) { const cb = comboBonusPts(p.combo); pts += cb; notes.push(`${p.combo}コンボ+${cb}`); }
       }
       m.lastScorer = p.idx;
-    } else if (m.cfg.comboBonus && !m.solo && m.lastScorer === p.idx) {
-      // 自分でめくって点が取れなかったらコンボは切れる
-      p.combo = 0; m.lastScorer = null;
+    } else if (!m.solo && m.lastScorer === p.idx && !isKozuchi) {
+      // 自分でめくって点が取れなかったら、連続（コンボ）は切れる
+      p.combo = 0; p.streak = 0; m.lastScorer = null;
     }
     const delta = pts + r.scoreDelta;
     if (m.solo) {
@@ -881,7 +899,11 @@
     m.trace.push({ t: 'flip', p: p.idx, x, y, pts: delta, special: r.special || null });
     // 手番の処理
     if (!m.inBonus && !m.solo) p.movesLeft--;
-    if (r.special === 'BOOK') {
+    if (isKozuchi) {
+      // うちでのこづち：この番にもう1回めくれる（手数は減らない）。その1回で消せたらコンボ3段階ぶんのボーナス
+      if (m.solo) m.flips = Math.max(0, m.flips - 1);
+      else { m.inBonus = true; out.bonusNext = true; out.kozuchiBonus = true; m.kozuchiNext = p.idx; }
+    } else if (r.special === 'BOOK') {
       // おそろいスプレーのごほうび：書き換えのすぐあとに、引いた人がもう1回めくれる（手数は減らない）。
       // 追加の手でまたスプレーを引いたら、そのたびにもう1回（スプレーは数が少ないので続いても1〜2回）
       if (m.solo) m.flips = Math.max(0, m.flips - 1);
@@ -914,7 +936,7 @@
     const p = cur(m);
     if (!m.solo) p.movesLeft--;
     m.flags = { again: false, lucky7: false, double: false };
-    m.inBonus = false;
+    m.inBonus = false; m.kozuchiNext = null;
     if (m.cursed[p.idx]) m.cursed[p.idx] = false;
     m.trace.push({ t: 'pass', p: p.idx });
     const out = { events: [{ type: 'timeout' }], points: 0, player: p.idx };
@@ -968,7 +990,7 @@
     return out;
   }
 
-  const SPECIAL_BONUS = { CHEST: 2.5, HOURGLASS: 2.5, SKULL: -3, BOOK: 5, GHOST: 2.6 }; // おばけは5%で自分にとりつくぶん少し下げる
+  const SPECIAL_BONUS = { CHEST: 2.5, HOURGLASS: 2.5, SKULL: -3, BOOK: 5, GHOST: 2.6, KOZUCHI: 6 }; // おばけは5%で自分にとりつくぶん少し下げる
   const quietRng = () => 0.37;
 
   // 盤全体の「同じ柄のつながり」に番号を振る（CPUの計算を速くするため。大きな盤でも1回 O(マス数)）
@@ -1014,7 +1036,7 @@
     }
     if (v === 'G7') return g7Gain(st, labOf(st), x, y);
     if (!exact || tileCount(st) > 300) {
-      const approx = { X: 5, ROOK: 6, BOMB: 6, BIGBOMB: 15, SNAKE: 5, METEOR: 7, GHOST: 4, NAMAZU: 2, FUJIN: 2, RAINBOW: 4, COPY: 5, MAGNET: 3, BOOK: 6, CHEST: 3.5, HOURGLASS: 3.5, SKULL: -3 };
+      const approx = { X: 5, ROOK: 6, BOMB: 6, BIGBOMB: 15, SNAKE: 5, METEOR: 7, GHOST: 4, NAMAZU: 2, FUJIN: 2, RAINBOW: 4, COPY: 5, MAGNET: 3, BOOK: 6, CHEST: 3.5, HOURGLASS: 3.5, SKULL: -3, KOZUCHI: 7 };
       return approx[v] || 2;
     }
     const c = cloneState(st, quietRng);
