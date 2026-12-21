@@ -703,7 +703,9 @@
       if (m.round === 1 && same) { p.trumpUsed = false; p.trump = same; } else if (m.round === 1) {
         p.trumpUsed = false;
         if (cfg.trump === 'RANDOM' || (ITEMS[cfg.trump] && ITEMS[cfg.trump].noTrump)) {
-          p.trump = ksT[randInt(m.rng, ksT.length)];
+          // ふたりバラバラのランダムでは、きんののぞきめがねは強すぎるので候補から外す（おそろいなら公平なので残す）
+          const ksR = ksT.filter((k) => k !== 'GPEEK');
+          p.trump = ksR[randInt(m.rng, ksR.length)];
         } else p.trump = cfg.trump && cfg.trump !== 'NONE' && !(m.solo && ITEMS[cfg.trump] && ITEMS[cfg.trump].noSolo) ? cfg.trump : null;
       }
     });
