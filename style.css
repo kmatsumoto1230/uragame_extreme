@@ -300,5 +300,7 @@ body:not(.phoneLegend) #spStrip:not(:has(.st)) { display: none; }
 body.phoneLegend #spStrip { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 body.phoneLegend #spStrip .sthint { display: block; flex-basis: 100%; text-align: center; font-size: 11px; font-weight: normal; color: var(--muted); opacity: .8; }
 body.phoneLegend #legend.collapsed { display: none; }
-body.phoneLegend.legendCover #legend { position: fixed; left: 8px; right: 8px; top: 8px; bottom: 8px; z-index: 60; box-shadow: 0 8px 30px rgba(0,0,0,.6); border: 1px solid rgba(255,255,255,.15); }
+/* 重ねて出す一覧は不透明な背景で画面全体を覆う（下の文字が透けないように）。うしろは暗い幕 */
+body.phoneLegend.legendCover::after { content: ''; position: fixed; inset: 0; z-index: 59; background: rgba(4, 12, 18, .92); }
+body.phoneLegend.legendCover #legend { position: fixed; left: 8px; right: 8px; top: 8px; bottom: 8px; z-index: 60; background: linear-gradient(180deg, #16384f, #0b1e2c); box-shadow: 0 8px 30px rgba(0,0,0,.6); border: 1px solid rgba(255,255,255,.18); }
 body.phoneLegend #legend .lghead button { padding: 4px 10px; font-size: 13px; }
