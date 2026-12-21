@@ -219,6 +219,7 @@
     document.body.classList.add('bigboard');
   }
   function zoomBy(f) { if (!CV) return; CV.zoom = f === 0 ? 1 : Math.max(0.25, Math.min(6, CV.zoom * f)); relayoutNow(); }
+  let lastWrap = ''; // 盤の大きさを最後に計算したときの、盤を置ける場所の寸法
   const MINI_ZOOM = 1.55; // 裏の札の中の絵の倍率（札の大きさに対して）。はみ出た分は切り取る
   function relayoutNow() { if (!M) return; layoutSize(); for (const el of els.values()) { el.placed = false; setPos(el, el._x, el._y); } placeCursor(cursor.x, cursor.y); req(); }
 
@@ -226,6 +227,7 @@
     // 盤を置ける場所（上の欄と下のメッセージを除いた残り）の実寸から、マスの大きさを決める
     const wrap = $('#boardWrap');
     let aw = wrap.clientWidth, ah = wrap.clientHeight;
+    lastWrap = aw + 'x' + ah; // この寸法で計算したことを覚えておく（あとで寸法が変わったら必ず計算し直す）
     if (!aw || !ah) { // 寸法が取れない環境向けの予備
       aw = window.innerWidth; ah = window.innerHeight - ($('#hud').offsetHeight + ($('#spStrip') ? $('#spStrip').offsetHeight : 0) + $('#top').offsetHeight + $('#msg').offsetHeight);
     }
@@ -945,8 +947,20 @@
     else { tm.textContent = cp.name + ' のばん'; tm.style.color = cp.idx === 0 ? 'var(--p1)' : 'var(--p2)'; }
     updateStrip();
     updateLegend();
+    scheduleFitCheck();
   }
   // 盤の上の小さな帯：この盤に出るうらコマを「アイコン×いま隠れている数」で全部並べる（メニューを開かずに残り数がわかる）
+  // 盤の大きさの見直し：上の欄や帯の高さが変わって盤がはみ出したり余ったりしたら、次の描画で計算し直す
+  let fitPending = false;
+  function scheduleFitCheck() {
+    if (fitPending) return; fitPending = true;
+    requestAnimationFrame(() => {
+      fitPending = false;
+      if (!M || CV || legendCovering) return;
+      const w = $('#boardWrap'); if (!w.clientWidth || !w.clientHeight) return;
+      if (w.clientWidth + 'x' + w.clientHeight !== lastWrap) { lastWrap = ''; relayout(); }
+    });
+  }
   let stripKey = '';
   function updateStrip() {
     const el = $('#spStrip'); if (!el) return;
@@ -1697,7 +1711,6 @@
   const setSnd = () => { sndBtn.textContent = S.muted ? '🔇' : '🔊'; };
   setSnd();
   sndBtn.onclick = () => { S.muted = !S.muted; Sfx.setMuted(S.muted); saveSettings(); setSnd(); Sfx.ensure(); };
-  let lastWrap = '';
   const relayout = () => {
     if (legendCovering) return; // 盤を隠している間は大きさを計算しない
     const w = $('#boardWrap'); const key = w.clientWidth + 'x' + w.clientHeight;
