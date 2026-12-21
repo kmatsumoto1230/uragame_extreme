@@ -70,6 +70,7 @@
     catchUp: false,           // 負けている側のゴールド7が出やすい
     alternateFirst: false,    // 先手をラウンドごとに交代（ふだんは毎回1Pが先手）
     randomFirst: false,       // 1ラウンド目の先手をランダムに決める
+    rainbow7: false,          // レインボー7（盤に10枚以上あるときゴールド7が1%で昇華し、ルーレットで選んだ柄をぜんぶ消す）
     firstRule: null,          // 2ラウンド目からの先手：'same'（毎回同じ）/'alternate'（交互）/'loser'（前のラウンドで負けた側。引き分けなら交互）。nullならalternateFirstに従う
     relocSmall: false,
     bookMax: 0,
@@ -125,6 +126,7 @@
 
   // ---------- 盤面 ----------
   const STEAL_OTHERS = 0.75;
+  const RAINBOW7_RATE = 0.01, RAINBOW7_MIN_TILES = 10;
   const GHOST_BACKFIRE = 0.05; // いたずらおばけが「きまぐれ」で、めくった本人にとりつく確率
   const SNAKE_DECAY = 0.8, SNAKE_MAX_MUL = 3; // コマへび：上限を超えた n 個目を食べる確率は 0.8^n、最大で上限の3倍
   function specialCounts(cfg, rng, area) {
@@ -269,7 +271,7 @@
       setHid(t, 'G7');
     }
     if (opt.force !== undefined) setHid(t, opt.force);
-    st._lost = []; st._lab = null;
+    st._lost = []; st._lab = null; st._forceR7 = !!opt.forceRainbow7 || !!st._testR7; // _testR7 は画面のテスト用
     const val = hid(t);
     if (isSpecial(val)) {
       ev.push({ type: 'flip', id: t.id, to: val, special: true });
@@ -402,6 +404,24 @@
         const w = [];
         for (const [gx, gy] of flood(st, x + dx, y + dy, vis(u0))) { const u = getT(st, gx, gy); if (!all.has(u.id)) { all.add(u.id); w.push(u.id); } }
         if (w.length) waves.push(w);
+      }
+      // レインボー7：盤に10枚以上あるとき、1%でゴールド7が昇華する。ルーレットは「いま盤に見えている柄」の種類で等分され、
+      // 止まった柄のコマを盤からぜんぶ消す（得点はふつうと同じく消えた枚数。レインボー7自身の1点を含む）
+      const r7 = st.cfg.rainbow7 && tileCount(st) >= RAINBOW7_MIN_TILES && (st._forceR7 || st.rng() < RAINBOW7_RATE);
+      st._forceR7 = false;
+      if (r7) {
+        const faces = [];
+        forEachTile(st, (u) => { const f = vis(u); if (u.id !== origin && typeof f === 'number' && !faces.includes(f)) faces.push(f); });
+        faces.sort((a, b) => a - b);
+        if (faces.length) {
+          const pick = faces[randInt(st.rng, faces.length)];
+          const ids = [origin];
+          forEachTile(st, (u) => { if (u.id !== origin && vis(u) === pick) ids.push(u.id); });
+          res.rainbow7 = { face: pick, count: ids.length };
+          ev.push({ type: 'rainbow7', origin, faces, pick, ids });
+          finishRemove(ids);
+          return;
+        }
       }
       ev.push({ type: 'g7', origin, waves });
       finishRemove(Array.from(all));

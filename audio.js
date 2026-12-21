@@ -64,6 +64,8 @@
       seq.forEach(([n, d]) => { tone(N(n), 0.16, { type: 'square', vol: 0.1, delay: d }); tone(N(n - 12), 0.16, { type: 'triangle', vol: 0.1, delay: d }); });
       noise(0.5, { filter: 'highpass', freq: 5000, vol: 0.08, delay: 0.3 });
     },
+    tick(i) { tone(N(88 + (i % 3) * 2), 0.03, { type: 'square', vol: 0.05 }); },
+    rainbow() { [0, 4, 7, 11, 14, 19, 23, 26].forEach((s, i) => tone(N(72 + s), 0.22, { type: 'triangle', vol: 0.1, delay: i * 0.06 })); noise(0.8, { filter: 'highpass', freq: 6000, vol: 0.06, delay: 0.3 }); },
     laser() { tone(1800, 0.35, { type: 'sawtooth', vol: 0.08, slide: 200 }); tone(1200, 0.3, { type: 'square', vol: 0.05, slide: 150, delay: 0.05 }); },
     fuse() { noise(0.5, { filter: 'highpass', freq: 3000, vol: 0.12 }); },
     boom() { noise(0.7, { filter: 'lowpass', freq: 900, sweep: 60, vol: 0.6 }); tone(90, 0.5, { type: 'sine', vol: 0.3, slide: 30 }); },

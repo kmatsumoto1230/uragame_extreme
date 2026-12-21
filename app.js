@@ -20,14 +20,14 @@
     mode: 'cpu', preset: 'stdL', w: 8, h: 6, kinds: 5, markSet: 'slot', movesAuto: false, moves: 7, winsNeeded: 2,
     timer: 'normal', timerSpeedup: false, cpuLevel: 'normal', cpuLevel1: 'strong', p1Name: 'あなた', p2Name: '2P',
     specials: noSpecials(), density: 'normal', respawn: true, items: allItems(), trump: 'NONE', itemsOn: false,
-    cascade: false, comboBonus: false, lastTurnDouble: false, catchUp: false, daily: false, alternateFirst: false, firstRule: 'alternate', randomFirst: true, relocSmall: false, bookMax: 0,
+    cascade: false, comboBonus: false, lastTurnDouble: false, catchUp: false, rainbow7: false, daily: false, alternateFirst: false, firstRule: 'alternate', randomFirst: true, relocSmall: false, bookMax: 0,
     legend: true, legendOpen: true, showOther: true, hint: false, cpuThoughts: false, commentary: true, fireworks: true, animSpeed: 'normal', volume: 0.6, muted: false, shake: true,
   };
   // 遊び方のおすすめ設定。横長（PC・タブレット）と縦長（スマホ）で、盤の縦横だけが違う
   const SP_STD = ['G7', 'CHEST', 'BOMB', 'RAINBOW'];
   const SP_WAI = SP_STD.concat(['X', 'ROOK', 'BOOK', 'HOURGLASS', 'MAGNET', 'COPY', 'GHOST']);
   const spOf = (list) => Object.fromEntries(Ura.SPECIAL_KEYS.map((k) => [k, list === 'ALL' ? true : list.includes(k)]));
-  const RULES_OFF = { cascade: false, comboBonus: false, lastTurnDouble: false, catchUp: false };
+  const RULES_OFF = { cascade: false, comboBonus: false, lastTurnDouble: false, catchUp: false, rainbow7: false };
   const mkPreset = (label, desc, [w, h], kinds, sp, density, trump, extra) => ({ label, desc, apply: (s) => Object.assign(s, { w, h, kinds, movesAuto: true, specials: spOf(sp), itemsOn: true, items: allItems(), trump, density }, RULES_OFF, extra || {}) });
   const PRESET_GROUPS = [
     ['横長（PC・タブレットおすすめ）', ['stdL', 'waiL', 'hachaL']],
@@ -36,10 +36,10 @@
   const PRESETS = {
     stdL: mkPreset('スタンダード', '横8×縦6・5種類・うらコマは少なめ（ゴールド7・たからばこ・ばくだん・にじ）・切り札なし', [8, 6], 5, SP_STD, 'low', 'NONE'),
     waiL: mkPreset('わいわい', '横10×縦8・6種類・うらコマ11種類・切り札あり（ふたりおそろい）', [10, 8], 6, SP_WAI, 'normal', 'RANDOM_SAME'),
-    hachaL: mkPreset('はちゃめちゃ', '横14×縦10・6種類・うらコマ全種類を多めに・切り札あり（ふたりおそろい）・コンボとラスト2倍あり', [14, 10], 6, 'ALL', 'high', 'RANDOM_SAME', { comboBonus: true, lastTurnDouble: true }),
+    hachaL: mkPreset('はちゃめちゃ', '横14×縦10・6種類・うらコマ全種類を多めに・切り札あり（ふたりおそろい）・コンボとラスト2倍・レインボー7あり', [14, 10], 6, 'ALL', 'high', 'RANDOM_SAME', { comboBonus: true, lastTurnDouble: true, rainbow7: true }),
     stdP: mkPreset('スタンダード', '横6×縦8・5種類・うらコマは少なめ（ゴールド7・たからばこ・ばくだん・にじ）・切り札なし', [6, 8], 5, SP_STD, 'low', 'NONE'),
     waiP: mkPreset('わいわい', '横8×縦10・6種類・うらコマ11種類・切り札あり（ふたりおそろい）', [8, 10], 6, SP_WAI, 'normal', 'RANDOM_SAME'),
-    hachaP: mkPreset('はちゃめちゃ', '横10×縦14・6種類・うらコマ全種類を多めに・切り札あり（ふたりおそろい）・コンボとラスト2倍あり', [10, 14], 6, 'ALL', 'high', 'RANDOM_SAME', { comboBonus: true, lastTurnDouble: true }),
+    hachaP: mkPreset('はちゃめちゃ', '横10×縦14・6種類・うらコマ全種類を多めに・切り札あり（ふたりおそろい）・コンボとラスト2倍・レインボー7あり', [10, 14], 6, 'ALL', 'high', 'RANDOM_SAME', { comboBonus: true, lastTurnDouble: true, rainbow7: true }),
   };
 
   let S = loadSettings();
@@ -87,7 +87,7 @@
     return {
       w: S.w, h: S.h, kinds: S.kinds, moves: S.movesAuto ? 0 : S.moves, winsNeeded: S.winsNeeded, shiftCols: true,
       specials, density: DENS[S.density] || 1, respawn: S.respawn, items, trump: S.trump,
-      cascade: S.cascade, comboBonus: S.comboBonus, lastTurnDouble: S.lastTurnDouble, catchUp: S.catchUp, alternateFirst: S.alternateFirst, firstRule: S.firstRule || 'alternate', randomFirst: S.randomFirst, relocSmall: S.relocSmall, bookMax: +S.bookMax || 0, seed,
+      cascade: S.cascade, rainbow7: !!S.rainbow7, comboBonus: S.comboBonus, lastTurnDouble: S.lastTurnDouble, catchUp: S.catchUp, alternateFirst: S.alternateFirst, firstRule: S.firstRule || 'alternate', randomFirst: S.randomFirst, relocSmall: S.relocSmall, bookMax: +S.bookMax || 0, seed,
     };
   }
 
@@ -443,6 +443,34 @@
       }
       await sleep(250);
       sfx.fanfare(); shake(5);
+    },
+    async rainbow7(e) {
+      // レインボー7：ゴールド7が虹色に昇華して、盤の柄の種類で分けた円形ルーレットが回る。止まった柄をぜんぶ消す
+      const el = els.get(e.origin);
+      if (el) { el.classList.add('rainbowglow'); flipAnim(el, Icons.gold7, () => {}, 200); }
+      sfx.rainbow(); shake(6);
+      const n = e.faces.length, seg = 360 / n;
+      const cols = ['#ff5252', '#ffab40', '#ffee58', '#69f0ae', '#40c4ff', '#7c4dff', '#ff4081', '#b2ff59'];
+      const grad = e.faces.map((f, i) => `${cols[i % cols.length]} ${i * seg}deg ${(i + 1) * seg}deg`).join(', ');
+      const layer = document.createElement('div'); layer.className = 'r7Layer';
+      layer.innerHTML = `<div class="r7Title">レインボー7！</div><div class="r7Box"><div class="r7Pointer"></div><div class="r7Wheel" style="background: conic-gradient(${grad})">${e.faces.map((f, i) => {
+        const a = (i + 0.5) * seg * Math.PI / 180; return `<div class="r7Ic" style="left:${50 + 33 * Math.sin(a)}%;top:${50 - 33 * Math.cos(a)}%">${faceHTML(f)}</div>`; }).join('')}<div class="r7Hub">7</div></div></div><div class="r7Sub">止まった柄のコマを、ぜんぶ消す！</div>`;
+      document.body.appendChild(layer);
+      const wheel = layer.querySelector('.r7Wheel');
+      const k = e.faces.indexOf(e.pick);
+      const rot = 360 * 6 - (k + 0.5) * seg + (Math.random() - 0.5) * seg * 0.6; // 6回転して、選ばれた柄が真上で止まる
+      const dur = 3600 * A();
+      let ticking = true; (async () => { let i = 0; while (ticking) { sfx.tick(i++); await sleep(Math.min(260, 50 + i * 6)); } })();
+      try { await wheel.animate([{ transform: 'rotate(0deg)' }, { transform: `rotate(${rot}deg)` }], { duration: dur, easing: 'cubic-bezier(.12,.7,.18,1)', fill: 'forwards' }).finished; } catch (err) { /* noop */ }
+      ticking = false;
+      sfx.fanfare();
+      const hit = layer.querySelectorAll('.r7Ic')[k]; if (hit) hit.classList.add('r7Hit');
+      layer.querySelector('.r7Sub').textContent = `${e.ids.length}枚 いっきに消える！`;
+      await sleep(1100 * A());
+      layer.classList.add('r7Out'); await sleep(250);
+      layer.remove();
+      e.ids.forEach((id) => { const u = els.get(id); if (u) u.classList.add('rainbowglow'); });
+      await sleep(350);
     },
     async xbeam(e) { await beams(e, 'X'); },
     async rook(e) { await beams(e, 'ROOK'); },
@@ -1031,7 +1059,7 @@
   function startLog() {
     const c = cfgUsed; const d = new Date();
     const sp = Ura.SPECIAL_KEYS.filter((k) => c.specials[k]);
-    const extra = ['cascade', 'comboBonus', 'lastTurnDouble', 'catchUp', 'relocSmall'].filter((k) => c[k]);
+    const extra = ['cascade', 'comboBonus', 'lastTurnDouble', 'catchUp', 'relocSmall', 'rainbow7'].filter((k) => c[k]);
     if (S.mode !== 'solo') extra.push('先手:' + ({ same: '毎回同じ', alternate: '交互', loser: '負けた側' }[c.firstRule] || c.firstRule));
     const L = [];
     L.push('# うらがめ 試合ログ v1');
@@ -1072,12 +1100,12 @@
     const res = r.result; const who = M.solo ? '' : `${pIdx + 1}P `;
     let what;
     if (res.special) {
-      what = `${vname(res.special)}！ ${res.removed}枚消し`;
+      what = res.rainbow7 ? `ゴールド7がレインボー7に昇華！ ルーレットで${vname(res.rainbow7.face)}に止まり ${res.removed}枚消し` : `${vname(res.special)}！ ${res.removed}枚消し`;
       const ex = [];
       const rw = res.events.find((e) => e.type === 'rewrite'); if (rw) ex.push(`塗りかえ${rw.list.length}枚`);
       if (res.item) ex.push(`${Ura.ITEMS[res.item].name}を入手`);
       const q = res.events.find((e) => e.type === 'quake' || e.type === 'gust'); if (q) ex.push(`${q.moved.length}枚移動（裏は不明に）`);
-      if (res.special === 'GHOST' && !M.solo) ex.push(`${2 - pIdx}Pにとりついた`);
+      if (res.special === 'GHOST' && !M.solo) ex.push(r.ghostBackfire ? 'きまぐれで自分にとりついた' : `${2 - pIdx}Pにとりついた`);
       if (r.bookBonus || r.againBonus) ex.push('もう1回');
       if (ex.length) what += '（' + ex.join('、') + '）';
     } else if (res.matched) {
@@ -1328,6 +1356,7 @@
     const who = M.players[pIdx].name;
     const sp = r.result.special;
     const n = r.result.removed;
+    if (sp === 'G7' && r.result.rainbow7) return `<b>レインボー7！</b> ルーレットで止まった柄を ${who} が ${n} 枚まとめて消した！`;
     if (sp === 'G7') return `<b>ゴールド7！</b> ${who} が ${n} 枚まとめて消した！`;
     if (sp === 'SKULL') return `${who} はドクロを引いてしまった…`;
     if (sp === 'CHEST') return `${who} はたからばこから <b>${r.result.item ? Ura.ITEMS[r.result.item].name : 'なにも'}</b> を手に入れた`;
@@ -1624,6 +1653,7 @@
       ${row('切り札（両者が1試合に1回）', '', sel('trump', [['NONE', 'なし'], ['RANDOM_SAME', 'ランダム（ふたりおそろい）'], ['RANDOM', 'ランダム（それぞれ別）']].concat(Ura.ITEM_KEYS.filter((k) => !Ura.ITEMS[k].noTrump).map((k) => [k, Ura.ITEMS[k].name])), S.trump))}</div>
       <p class="note">たからばこから出るアイテム：</p><div class="form">${itRows}</div>
       <h3>追加ルール（Claudeの提案・オンオフ）</h3><div class="form">
+        ${row('レインボー7', '盤に10枚以上あるときにゴールド7を引くと、1%でレインボー7に昇華。ルーレットで選ばれた柄のコマを盤からぜんぶ消す', sw('rainbow7', S.rainbow7))}
         ${row('連鎖', '消えたあとに落ちてきたコマが、3つ以上の新しいつながりを作ると自動で消えて追加点（2段目まで。落ちていない遠くの塊は消えない）', sw('cascade', S.cascade))}
         ${row('コンボボーナス', '自分が続けて点を取ると +1, +2…と上乗せ', sw('comboBonus', S.comboBonus))}
         ${row('ラスト1手は2倍', '最後の1手で大逆転が起きやすくなる', sw('lastTurnDouble', S.lastTurnDouble))}

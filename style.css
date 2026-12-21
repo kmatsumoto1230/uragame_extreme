@@ -305,3 +305,20 @@ body.phoneLegend.legendCover::after { content: ''; position: fixed; inset: 0; z-
 body.phoneLegend.legendCover #legend { position: fixed; left: 8px; right: 8px; top: 8px; bottom: 8px; z-index: 60; background: linear-gradient(180deg, #16384f, #0b1e2c); box-shadow: 0 8px 30px rgba(0,0,0,.6); border: 1px solid rgba(255,255,255,.18); }
 body.phoneLegend #legend .lghead button { padding: 4px 10px; font-size: 13px; }
 
+
+/* レインボー7のルーレット */
+.r7Layer { position: fixed; inset: 0; z-index: 96; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: radial-gradient(circle, rgba(40,10,60,.82), rgba(0,0,10,.9)); pointer-events: none; animation: r7In .3s ease-out; }
+.r7Layer.r7Out { opacity: 0; transition: opacity .25s; }
+@keyframes r7In { from { opacity: 0; transform: scale(.9); } to { opacity: 1; transform: none; } }
+.r7Title { font-size: 40px; font-weight: 900; background: linear-gradient(90deg, #ff5252, #ffab40, #ffee58, #69f0ae, #40c4ff, #7c4dff, #ff4081); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: 0 0 18px rgba(255,255,255,.35); white-space: nowrap; }
+.r7Box { position: relative; width: min(72vw, 52vh, 340px); aspect-ratio: 1; }
+.r7Wheel { position: absolute; inset: 0; border-radius: 50%; border: 6px solid #fff; box-shadow: 0 0 30px rgba(255,255,255,.5), 0 0 60px rgba(124,77,255,.6); }
+.r7Ic { position: absolute; width: 20%; aspect-ratio: 1; transform: translate(-50%, -50%); background: #fffdf5; border-radius: 22%; padding: 3%; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+.r7Ic svg { width: 100%; height: 100%; display: block; }
+.r7Ic.r7Hit { animation: r7Hit .5s ease-in-out infinite alternate; box-shadow: 0 0 0 4px #ffd54f, 0 0 24px #fff; }
+@keyframes r7Hit { to { transform: translate(-50%, -50%) scale(1.25); } }
+.r7Hub { position: absolute; left: 50%; top: 50%; width: 22%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fffde7, #ffd54f 55%, #ff8f00); color: #d50000; font-weight: 900; font-size: 32px; display: flex; align-items: center; justify-content: center; border: 3px solid #fff; }
+.r7Pointer { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); width: 0; height: 0; border-left: 16px solid transparent; border-right: 16px solid transparent; border-top: 30px solid #fff; z-index: 2; filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
+.r7Sub { font-size: 18px; font-weight: bold; color: #fff; text-shadow: 0 2px 0 #000; }
+.tile.rainbowglow .card { box-shadow: 0 0 0 3px #fff, 0 0 14px #ff4081, 0 0 22px #40c4ff; }
+@media (max-width: 600px) { .r7Title { font-size: 30px; } .r7Hub { font-size: 24px; } }
