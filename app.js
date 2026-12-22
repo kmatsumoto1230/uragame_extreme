@@ -1000,6 +1000,17 @@
   }
   // 盤の上の小さな帯：この盤に出るうらコマを「アイコン×いま隠れている数」で全部並べる（メニューを開かずに残り数がわかる）
   // 盤の大きさの見直し：上の欄や帯の高さが変わって盤がはみ出したり余ったりしたら、次の描画で計算し直す
+  // コマの見た目の立て直し：演出のあとに残った「終わったアニメーション」を片づけ、コマの大きさ（--s）と位置を計算どおりに戻す。
+  // いんせきなどの演出のあとで、盤の枠は大きいのにコマだけ小さく、押せる範囲も小さくなることがあった
+  function healBoard() {
+    if (!M) return;
+    if (CV) { const want = W() * s + 'px'; if (CV.canvas.style.width !== want) { lastWrap = ''; relayoutNow(); } return; }
+    if (board.getAnimations) { try { board.getAnimations({ subtree: true }).forEach((a) => { if (a.playState === 'finished') a.cancel(); }); } catch (e) { /* 古いブラウザ */ } }
+    const root = document.documentElement;
+    if (root.style.getPropertyValue('--s') !== s + 'px') root.style.setProperty('--s', s + 'px');
+    if (board.style.width !== W() * s + 'px') { lastWrap = ''; relayout(); return; }
+    for (const el of els.values()) setPos(el, el._x, el._y);
+  }
   let fitPending = false;
   function scheduleFitCheck() {
     if (fitPending) return; fitPending = true;
@@ -1311,6 +1322,7 @@
   function nextTurn() {
     if (!M) return;
     if (M.over) { roundEnd(); return; }
+    healBoard();
     updateHud();
     const p = Ura.cur(M);
     setCursorColor(p.idx);
