@@ -79,6 +79,7 @@
   let LOG = null;          // 試合ログ（文字の行）。試合の終わりにクリップボードへコピーできる
   let paused = false;      // メニューを開いて試合を止めているか
   let ovKind = '';
+  /*NET{*/let NET = null;     // あいことば対戦の試合中だけ { me: 自分の番号, n: 次の手の番号, … }（net.js が始める）/*}NET*/
 
   function buildCfg(seed) {
     const items = S.itemsOn ? Object.assign({}, S.items) : Object.fromEntries(Ura.ITEM_KEYS.map((k) => [k, false]));
@@ -993,7 +994,7 @@
     const tm = $('#turnmsg');
     if (M.over) tm.textContent = '';
     else if (M.solo) tm.textContent = 'めくって全部消そう';
-    else { tm.textContent = cp.name + ' のばん'; tm.style.color = cp.idx === 0 ? 'var(--p1)' : 'var(--p2)'; }
+    else { tm.textContent = /*NET{*/NET && cp.idx === NET.me ? 'あなたのばん' : /*}NET*/cp.name + ' のばん'; tm.style.color = cp.idx === 0 ? 'var(--p1)' : 'var(--p2)'; }
     updateStrip();
     updateLegend();
     scheduleFitCheck();
@@ -1092,11 +1093,11 @@
     const c = cfgUsed; const d = new Date();
     const sp = Ura.SPECIAL_KEYS.filter((k) => c.specials[k]);
     const extra = ['cascade', 'comboBonus', 'lastTurnDouble', 'catchUp', 'relocSmall', 'rainbow7'].filter((k) => c[k]);
-    if (S.mode !== 'solo') extra.push('先手:' + ({ same: '毎回同じ', alternate: '交互', loser: '負けた側' }[c.firstRule] || c.firstRule));
+    if (!M.solo) extra.push('先手:' + ({ same: '毎回同じ', alternate: '交互', loser: '負けた側' }[c.firstRule] || c.firstRule));
     const L = [];
     L.push('# うらがめ 試合ログ v1');
     L.push(`日時: ${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}  種: ${c.seed}`);
-    L.push(`モード: ${{ solo: 'ひとり', pvp: '2人対戦', watch: 'CPU観戦', cpu: 'CPU対戦' }[S.mode] || S.mode}  盤: 横${c.w}×縦${c.h}  柄: ${c.kinds}種（${S.markSet === 'slot' ? SLOT_NAMES.slice(0, c.kinds).map((n, i) => `${i + 1}=${n}`).join(' ') : '1〜' + c.kinds + 'の番号'}）`);
+    L.push(`モード: ${/*NET{*/NET ? 'あいことば対戦' : /*}NET*/{ solo: 'ひとり', pvp: '2人対戦', watch: 'CPU観戦', cpu: 'CPU対戦' }[S.mode] || S.mode}  盤: 横${c.w}×縦${c.h}  柄: ${c.kinds}種（${S.markSet === 'slot' ? SLOT_NAMES.slice(0, c.kinds).map((n, i) => `${i + 1}=${n}`).join(' ') : '1〜' + c.kinds + 'の番号'}）`);
     if (!M.solo) L.push(`${c.winsNeeded}勝先取  ${M.players.map((p, i) => `${i + 1}P=${p.name}${p.type === 'cpu' ? (p.name.includes(LEVELS[p.level] || '@@') ? '' : '［' + (LEVELS[p.level] || p.level) + '］') : '（人）'}`).join('  ')}`);
     L.push(`うらコマ: ${sp.map((k) => `${Ura.SPECIALS[k].name}=${SP_CODE[k]}`).join(' ') || 'なし'}  量: ${S.density}`);
     L.push(`アイテム: ${Object.keys(c.items).filter((k) => c.items[k]).map((k) => Ura.ITEMS[k].name).join('・') || 'なし'}  切り札: ${c.trump === 'NONE' ? 'なし' : c.trump === 'RANDOM' ? 'ランダム（別々）' : c.trump === 'RANDOM_SAME' ? 'ランダム（おそろい）' : Ura.ITEMS[c.trump].name}${extra.length ? '  追加ルール: ' + extra.join(',') : ''}`);
@@ -1326,6 +1327,7 @@
     updateHud();
     const p = Ura.cur(M);
     setCursorColor(p.idx);
+    /*NET{*/if (NET) { netNextTurn(p); return; }/*}NET*/
     if (p.type === 'cpu') { busy = true; updateHud(); cpuTurn(runToken); }
     else {
       busy = false; updateHud();
@@ -1353,11 +1355,13 @@
       return;
     }
   }
-  async function doFlip(x, y) {
+  async function doFlip(x, y, viaNet) {
     if (!Ura.getT(M.state, x, y)) return;
     const tok = runToken;
     busy = true; stopTimer(); hideEvals(); updateHud();
-    sfx.select(); await pressCursor();
+    sfx.select();
+    /*NET{*/if (NET && !viaNet) { const [okW] = await Promise.all([netWrite({ k: 'f', x, y }), pressCursor()]); if (!okW || tok !== runToken) return; } else/*}NET*/ await pressCursor();
+    /*NET{*/if (NET) netBegin();/*}NET*/
     const t = Ura.getT(M.state, x, y); const el0 = els.get(t.id);
     const [ocx, ocy] = el0 ? center(el0) : boardCenter();
     const pIdx = Ura.cur(M).idx;
@@ -1433,8 +1437,10 @@
       if (targets.length > 2) { await moveCursorTo(targets[2], targets[3], p.idx); }
     }
     busy = true; stopTimer(); hideEvals();
+    /*NET{*/if (NET && !isCpu) { const tk = runToken; if (!(await netWrite({ k: 'i', slot, t: targets || null })) || tk !== runToken) return; }
+    if (NET) netBegin();/*}NET*/
     const res = Ura.useItem(M, slot, targets);
-    if (!res || res.error) { msg(res && res.error ? res.error : 'いまは使えません'); busy = isCpu; if (!isCpu) startTimer(); return; }
+    if (!res || res.error) { msg(res && res.error ? res.error : 'いまは使えません'); busy = isCpu; if (!isCpu) startTimer(); /*NET{*/if (NET) netAfterItem(isCpu);/*}NET*/ return; }
     if (res.events) logItem(p.idx, it, slot, targets, res);
     msg(`${p.name} は <b>${Ura.ITEMS[it].name}</b> を使った`);
     const tok = runToken;
@@ -1454,13 +1460,14 @@
       }
     }
     if (!isCpu) {
-      busy = false; updateHud(); startTimer(); if (S.hint) showEvals(Ura.allEvals(M.state, false, true));
+      busy = false; updateHud(); startTimer(); if (S.hint/*NET{*/ && !NET/*}NET*/) showEvals(Ura.allEvals(M.state, false, true));
       // アイテムを使っても手番は続く。「もう1回！」と同じように、盤の上に大きく「つづけてどうぞ！」と出す
       if (!M.over) {
         popup('つづけてどうぞ！', ...boardCenter(), 'gold', 1200); sfx.item();
         msg(`まだ <b>${escapeHtml(p.name)}</b> の番です。めくるコマを選んでください`);
       }
     }
+    /*NET{*/if (NET && tok === runToken && !M.over) netAfterItem(isCpu);/*}NET*/
   }
 
   // ---------- 入力 ----------
@@ -1512,9 +1519,9 @@
 
   // ---------- 制限時間 ----------
   function turnSeconds() {
-    let sec = TIMER_SEC[S.timer] || 0;
+    let sec = TIMER_SEC[/*NET{*/NET ? M.cfg.netTimer : /*}NET*/S.timer] || 0;
     if (!sec || M.solo) return 0;
-    if (S.timerSpeedup) sec = Math.max(4, sec - M.turnsTaken * 0.5);
+    if (/*NET{*/NET ? M.cfg.netSpeedup : /*}NET*/S.timerSpeedup) sec = Math.max(4, sec - M.turnsTaken * 0.5);
     return sec;
   }
   let timerLeft = null, timerPaused = null;
@@ -1524,22 +1531,22 @@
     const left = timerPaused; timerPaused = null;
     if (M && !M.over && !busy && Ura.cur(M).type === 'human') startTimer(left);
   }
-  function startTimer(resumeLeft) {
+  function startTimer(resumeLeft, watchOnly) { // watchOnly：相手の番の残り時間を見せるだけ（時間切れは相手の端末が決める）
     stopTimer(); timerPaused = null;
     const bar = $('#timer'); if (!bar) return;
     const sec = turnSeconds();
     if (!sec) { bar.style.visibility = 'hidden'; return; }
     bar.style.visibility = 'visible';
     const fill = bar.firstElementChild; const t0 = performance.now() - (resumeLeft != null ? (sec - resumeLeft) * 1000 : 0); let lastTick = 99;
-    if (legendCovering) { timerLeft = resumeLeft != null ? resumeLeft : sec; timerPaused = timerLeft; fill.style.transform = `scaleX(${timerLeft / sec})`; return; }
+    if (legendCovering/*NET{*/ && !NET/*}NET*/) { timerLeft = resumeLeft != null ? resumeLeft : sec; timerPaused = timerLeft; fill.style.transform = `scaleX(${timerLeft / sec})`; return; }
     const tok = runToken;
     const loop = () => {
       if (tok !== runToken || !timer) return;
       const left = sec - (performance.now() - t0) / 1000; timerLeft = left;
       fill.style.transform = `scaleX(${Math.max(0, left / sec)})`;
       bar.classList.toggle('low', left < 3);
-      if (left < 3 && Math.ceil(left) < lastTick) { lastTick = Math.ceil(left); sfx.tick(); }
-      if (left <= 0) { stopTimer(); onTimeout(); return; }
+      if (left < 3 && Math.ceil(left) < lastTick && !watchOnly) { lastTick = Math.ceil(left); sfx.tick(); }
+      if (left <= 0) { stopTimer(); if (!watchOnly) onTimeout(); return; }
       timer = requestAnimationFrame(loop);
     };
     timer = requestAnimationFrame(loop);
@@ -1548,6 +1555,12 @@
   async function onTimeout() {
     if (!M || M.over || busy) return;
     busy = true; cancelTargeting(); hideEvals();
+    /*NET{*/if (NET) { const tk = runToken; if (!(await netWrite({ k: 'p' })) || tk !== runToken) return; }
+    await doPass();
+  }
+  async function doPass() {
+    if (NET) netBegin();
+    busy = true; stopTimer(); cancelTargeting(); hideEvals();/*}NET*/
     const pp = Ura.cur(M).idx;
     const r = Ura.passTurn(M);
     logLine(`   ${pp + 1}P 時間切れ（めくらずに交代）  [${scoreStr()}]`);
@@ -1599,6 +1612,7 @@
       wireLog();
       $('#oAgain').onclick = () => startMatch();
       $('#oMenu').onclick = showTitle;
+      /*NET{*/if (NET) { $('#oAgain').textContent = 'もう一度（部屋にもどる）'; $('#oAgain').onclick = () => netExit('again'); $('#oMenu').onclick = () => netExit('menu'); NET.done = true; }/*}NET*/
       return;
     }
     overlay(`<div class="dlg" style="text-align:center"><h2>ラウンド ${M.round}：${wname}</h2>
@@ -1636,6 +1650,7 @@
   if (mqLight) { const on = () => { if (!S.theme || S.theme === 'auto') applyTheme(); }; if (mqLight.addEventListener) mqLight.addEventListener('change', on); else if (mqLight.addListener) mqLight.addListener(on); }
   const themeSwitch = () => `<div class="themeSw" role="group" aria-label="表示の明るさ"><span>表示</span>${Object.entries(THEMES).map(([k, v]) => `<button class="thBtn ${(S.theme || 'auto') === k ? 'on' : ''}" data-th="${k}" aria-pressed="${(S.theme || 'auto') === k}">${v}</button>`).join('')}</div>`;
   function showTitle() {
+    /*NET{*/if (NET) { if (M && !M.over && !NET.done) { netMenu(); return; } netQuit(); if (window.UraNet) window.UraNet.leave(); }/*}NET*/
     if (M && !M.over && !paused) paused = true;
     runToken++; stopTimer(); busy = true; cancelTargeting();
     const setName = () => Icons.SETS[S.markSet] ? Icons.SETS[S.markSet].name.replace(/（.*）/, '') : S.markSet;
@@ -1654,6 +1669,7 @@
         <div class="mode" role="button" tabindex="0" data-m="cpu"><b>CPUと対戦</b><span>強さ：<span id="tLvName">${LEVELS[S.cpuLevel] || ''}</span>（上で選べます）</span></div>
         <div class="mode" role="button" tabindex="0" data-m="pvp"><b>ふたりで対戦</b><span>1台を交互に。カーソルの色で手番がわかります</span></div>
         <div class="mode" role="button" tabindex="0" data-m="solo"><b>ひとりで全消し</b><span>全部消すまでの手数を競う。ベストは保存されます${S.daily ? '（今日の盤面）' : ''}</span></div>
+        ${/*NET{*/window.UraNet && window.UraNet.available() ? '<div class="mode net" role="button" tabindex="0" id="tNet"><b>あいことばで対戦</b><span>2台のスマホやパソコンで。同じあいことばを入れた人と遊べます</span></div>' : /*}NET*/''}
         <div class="mode" role="button" tabindex="0" data-m="watch"><b>CPU同士を観戦</b><span>左：<select id="tLv1">${Object.entries(LEVELS).map(([k, v]) => `<option value="${k}" ${S.cpuLevel1 === k ? 'selected' : ''}>${v.replace(/（.*/, '')}</option>`).join('')}</select> 右はCPUの強さ</span></div>
       </div>
       <div class="btns"><button class="btn sub" id="tSet">設定</button><button class="btn sub" id="tRule">ルールとうらコマ</button><button class="btn sub" id="tRec">ひとりモードの記録</button>${M && !M.over ? '<button class="btn sub" id="tBack">ゲームに戻る</button>' : ''}</div>
@@ -1679,7 +1695,8 @@
     });
     // 盤の大きさ：設定画面に入らずに選べる（選ぶとプリセットは「カスタム」になる）
     $('#tSize').onchange = (e) => { const [w, h] = e.target.value.split('x').map(Number); S.w = w; S.h = h; S.preset = 'custom'; saveSettings(); showTitle(); };
-    document.querySelectorAll('.mode').forEach((b) => { const go = (e) => { if (e.target.closest('select')) return; S.mode = b.dataset.m; saveSettings(); startMatch(); }; b.onclick = go; b.onkeydown = (e) => { if (e.key === 'Enter') go(e); }; });
+    /*NET{*/{ const tn = $('#tNet'); if (tn) { const go = () => window.UraNet.open(); tn.onclick = go; tn.onkeydown = (e) => { if (e.key === 'Enter') go(); }; } }/*}NET*/
+    document.querySelectorAll('.mode[data-m]').forEach((b) => { const go = (e) => { if (e.target.closest('select')) return; S.mode = b.dataset.m; saveSettings(); startMatch(); }; b.onclick = go; b.onkeydown = (e) => { if (e.key === 'Enter') go(e); }; });
     $('#tSet').onclick = () => showSettings(showTitle); $('#tRule').onclick = () => showRules(showTitle); $('#tRec').onclick = () => showRecords(showTitle);
     if ($('#tBack')) $('#tBack').onclick = closeToGame;
   }
@@ -1827,6 +1844,193 @@
   window.addEventListener('resize', () => { applyLegendCover(); relayout(); });
   if (window.ResizeObserver) new ResizeObserver(relayout).observe($('#boardWrap'));
   document.addEventListener('contextmenu', (e) => { if (targeting) { e.preventDefault(); cancelTargeting(); msg(''); } });
+
+  /*NET{*/
+  // ---------- あいことば対戦（2台で1つの試合） ----------
+  // 2台とも同じ設定・同じ乱数の種で試合を作り、手を1つずつ「何手目か・何をしたか」で送り合う。
+  // 受け取った手は自分の盤にそのまま当てはめる。乱数は試合の中の1本だけなので、うらコマもたからばこの中身も2台で同じになる。
+  // 手を当てはめる前に、送った側が「その手の直前の盤」を短い数字（ハッシュ）にしたものと比べ、ちがえば試合を止める。
+  // 時間切れは手番の人の端末が決める。その端末が止まった（スマホを閉じた）ときは、待っている側が少し待ってから代わりに「時間切れ」を書く。
+  // 同じ番号の手は1回しか書けない（データベースのルール）ので、本人の手と代わりの時間切れがぶつかっても、先に書けたほうだけが残る。
+  const NET_CLAIM_MS = 15000;
+  function netHash() {
+    let h = 2166136261;
+    const add = (v) => { const t = String(v); for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= 124; h = Math.imul(h, 16777619); };
+    add(M.round); add(M.turn); add(M.inBonus ? 1 : 0); add(JSON.stringify(M.flags)); add(String(M.cursed) + '/' + String(M.cursedNext)); add(M.kozuchiNext == null ? '-' : M.kozuchiNext);
+    M.players.forEach((p) => { add(p.score); add(p.movesLeft); add(p.stock); add(p.trump); add(p.trumpUsed ? 1 : 0); add(p.combo); add(p.streak); add(p.wins); });
+    M.state.cols.forEach((c, x) => { add('|' + x); c.forEach((t) => { add(t.id); add(t.front); add(t.back); add(t.showing); add(t.seen); }); });
+    return (h >>> 0).toString(36);
+  }
+  // 相手から届いた設定を、知っている項目と範囲だけに整える（2台とも同じ関数を通すので、結果も同じになる）
+  function netCleanCfg(c) {
+    c = c || {};
+    const num = (v, lo, hi, d) => { v = Number(v); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
+    const int = (v, lo, hi, d) => Math.round(num(v, lo, hi, d));
+    const bool = (v) => v === true;
+    const pick = (keys, o) => Object.fromEntries(keys.map((k) => [k, bool(o && o[k])]));
+    const trumps = ['NONE', 'RANDOM', 'RANDOM_SAME'].concat(Ura.ITEM_KEYS);
+    return {
+      w: int(c.w, 3, 120, 8), h: int(c.h, 3, 80, 6), kinds: int(c.kinds, 2, 8, 5), moves: int(c.moves, 0, 60, 0), winsNeeded: int(c.winsNeeded, 1, 5, 2), shiftCols: true,
+      specials: pick(Ura.SPECIAL_KEYS, c.specials), density: num(c.density, 0.1, 3, 1), respawn: bool(c.respawn), items: pick(Ura.ITEM_KEYS, c.items),
+      trump: trumps.includes(c.trump) ? c.trump : 'NONE', cascade: bool(c.cascade), rainbow7: bool(c.rainbow7), comboBonus: bool(c.comboBonus), lastTurnDouble: bool(c.lastTurnDouble), catchUp: bool(c.catchUp),
+      alternateFirst: bool(c.alternateFirst), firstRule: ['same', 'alternate', 'loser'].includes(c.firstRule) ? c.firstRule : 'alternate', randomFirst: bool(c.randomFirst), relocSmall: bool(c.relocSmall), bookMax: int(c.bookMax, 0, 9999, 0),
+      seed: int(c.seed, 0, 4294967295, 0) >>> 0, netTimer: Object.prototype.hasOwnProperty.call(TIMER_SEC, c.netTimer) ? c.netTimer : 'normal', netSpeedup: bool(c.netSpeedup),
+    };
+  }
+  // 部屋の画面で、先に入った人（ホスト）がいまの設定で遊ぶための材料
+  function netSetup() {
+    const c = buildCfg(0); c.netTimer = S.timer; c.netSpeedup = !!S.timerSpeedup;
+    return { cfg: netCleanCfg(c), lines: netSummary(), name: S.p1Name };
+  }
+  function netSummary() {
+    const c = buildCfg(0);
+    const pr = PRESETS[S.preset] && S.preset !== 'custom' ? PRESETS[S.preset].label + (S.h > S.w ? '（縦長）' : '（横長）') : 'カスタム';
+    const sp = Ura.SPECIAL_KEYS.filter((k) => c.specials[k]).map((k) => Ura.SPECIALS[k].name);
+    const its = Ura.ITEM_KEYS.filter((k) => c.items[k]);
+    const tr = c.trump === 'NONE' ? 'なし' : c.trump === 'RANDOM' ? 'ランダム（それぞれ別）' : c.trump === 'RANDOM_SAME' ? 'ランダム（ふたりおそろい）' : (Ura.ITEMS[c.trump] ? Ura.ITEMS[c.trump].name : c.trump);
+    const rules = [['cascade', '連鎖'], ['comboBonus', 'コンボボーナス'], ['lastTurnDouble', 'ラスト1手は2倍'], ['catchUp', '逆転のゴールド7'], ['rainbow7', 'レインボー7']].filter(([k]) => c[k]).map(([, v]) => v);
+    return [
+      `${pr}：横${c.w}×縦${c.h}・${c.kinds}種類`,
+      `1人 ${c.moves > 0 ? c.moves : Ura.recommendedMoves(c)}手・先に${c.winsNeeded}勝で優勝・制限時間 ${TIMERS[S.timer]}${S.timerSpeedup ? '（だんだん短く）' : ''}`,
+      `うらコマ：${sp.length ? sp.join('・') : 'なし'}`,
+      `アイテム：${its.length ? its.length + '種類' : 'なし'}・切り札：${tr}`,
+      `追加ルール：${rules.length ? rules.join('・') : 'なし'}`,
+    ];
+  }
+  function netOptions() {
+    return {
+      groups: PRESET_GROUPS.map(([g, ks]) => [g, ks.filter((k) => PRESETS[k]).map((k) => [k, PRESETS[k].label, PRESETS[k].desc])]),
+      preset: S.preset, size: S.w + 'x' + S.h, sizes: SIZES.filter(([w, h]) => w * h <= 400).map(([w, h]) => [w + 'x' + h, `横${w}×縦${h}${h > w ? '（縦長）' : ''}`]),
+      timer: S.timer, timers: Object.entries(TIMERS), wins: S.winsNeeded, name: S.p1Name,
+    };
+  }
+  function netSetOpt(k, v) {
+    if (k === 'preset') { if (!PRESETS[v]) return; S.preset = v; PRESETS[v].apply(S); }
+    else if (k === 'size') { const [w, h] = String(v).split('x').map(Number); if (!w || !h) return; S.w = w; S.h = h; S.preset = 'custom'; }
+    else if (k === 'timer') { if (!TIMERS[v]) return; S.timer = v; }
+    else if (k === 'wins') { S.winsNeeded = Math.max(1, Math.min(5, parseInt(v, 10) || 2)); }
+    else if (k === 'name') { S.p1Name = String(v || '').slice(0, 12); }
+    saveSettings();
+  }
+  // net.js が試合を始める：o = { cfg, names: [ホスト, ゲスト], me: 自分の番号, match: 試合の番号, write: 手を書く関数 }
+  function netStart(o) {
+    runToken++; paused = false; stopTimer(); hideOverlay(); hideEvals(); cancelTargeting(); trumpArriving.clear(); document.querySelectorAll('.trumpIntro,.tiFly,.lostBox,.fwLayer').forEach((e) => e.remove());
+    try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) { /* noop */ }
+    Sfx.ensure();
+    if (NET && NET.claimT) clearTimeout(NET.claimT);
+    NET = { me: o.me, n: 0, queue: new Map(), idle: false, writing: false, claimT: null, write: o.write, match: o.match, done: false };
+    cfgUsed = netCleanCfg(o.cfg); lastSeed = cfgUsed.seed;
+    M = Ura.newMatch(cfgUsed, o.names.map((nm, i) => ({ name: nm, type: i === o.me ? 'human' : 'remote' })), { solo: false });
+    startLog(); logNo = 0;
+    buildHud();
+    // スマホのキーボードが閉じて画面の高さが戻ってから、盤の大きさを測り直す（小さいまま始まらないように）
+    [300, 800, 1600].forEach((ms) => setTimeout(() => { if (M && NET && NET.match === o.match) { lastWrap = ''; relayout(); } }, ms));
+    startRound();
+  }
+  // 手を書く。書けたら true。同じ番号の手がもう書かれていたら（相手が代わりに時間切れを書いた）false で、届いたほうを当てはめる
+  async function netWrite(a) {
+    if (!NET || NET.writing) return false;
+    const n = NET.n, tk = runToken, mine = Ura.cur(M).idx === NET.me;
+    NET.writing = true;
+    let res = 'error';
+    try { res = await NET.write({ n, r: M.round, h0: netHash(), a }); } catch (e) { res = 'error'; }
+    if (!NET || tk !== runToken) return false;
+    NET.writing = false;
+    if (res === 'ok') return NET.n === n;
+    if (res === 'taken') { netPump(); setTimeout(() => { if (NET && tk === runToken && NET.n === n && NET.idle && mine && !NET.queue.has(n)) netRetryLocal(); }, 4000); return false; }
+    if (mine) { msg('送れませんでした。通信のぐあいを見て、もう一度選んでください'); netRetryLocal(); }
+    return false;
+  }
+  function netRetryLocal() { if (!NET || !M || M.over) return; busy = false; updateHud(); startTimer(); }
+  function netBegin() { if (!NET) return; NET.idle = false; NET.n++; if (NET.claimT) clearTimeout(NET.claimT); NET.claimT = null; }
+  function netWatch() {
+    if (NET.claimT) clearTimeout(NET.claimT); NET.claimT = null;
+    startTimer(null, true);
+    const sec = turnSeconds();
+    if (sec) { const n = NET.n, tk = runToken; NET.claimT = setTimeout(() => netClaim(n, tk), sec * 1000 + NET_CLAIM_MS); }
+  }
+  function netNextTurn(p) {
+    NET.idle = true;
+    if (p.idx === NET.me) { if (NET.claimT) clearTimeout(NET.claimT); NET.claimT = null; busy = false; updateHud(); sfx.turn(); startTimer(); }
+    else { busy = true; updateHud(); netWatch(); }
+    netPump();
+  }
+  function netAfterItem(isCpu) { if (!NET) return; NET.idle = true; if (isCpu) netWatch(); netPump(); }
+  async function netClaim(n, tk) {
+    if (!NET || tk !== runToken || NET.n !== n || !NET.idle || NET.writing || !M || M.over || Ura.cur(M).idx === NET.me) return;
+    if (await netWrite({ k: 'p', claim: 1 })) await doPass();
+  }
+  // 相手の手が届いた（net.js から。自分が書いた手は届かない）
+  function netRemote(ev) {
+    if (!NET || !ev || ev.m !== NET.match || !Number.isInteger(ev.n) || ev.n < NET.n) return;
+    if (!NET.queue.has(ev.n)) NET.queue.set(ev.n, ev);
+    netPump();
+  }
+  async function netPump() {
+    if (!NET || !NET.idle || NET.writing || !M || M.over) return;
+    const ev = NET.queue.get(NET.n); if (!ev) return;
+    NET.queue.delete(NET.n);
+    const p = Ura.cur(M), a = ev.a || {};
+    if (p.idx === NET.me && !(a.k === 'p' && a.claim)) { netBroken('こちらの番に、相手から手が届きました'); return; }
+    if (ev.h0 !== netHash()) { netBroken('2台の盤面がずれてしまいました'); return; }
+    NET.idle = false;
+    const tk = runToken;
+    await waitUncovered();
+    if (!NET || tk !== runToken) return;
+    if (a.k === 'f') {
+      if (!Number.isInteger(a.x) || !Number.isInteger(a.y) || !Ura.getT(M.state, a.x, a.y)) { netBroken('届いた手のマスが盤にありません'); return; }
+      await moveCursorTo(a.x, a.y, p.idx); if (!NET || tk !== runToken) return;
+      await doFlip(a.x, a.y, true);
+    } else if (a.k === 'i' && (a.slot === 'stock' || a.slot === 'trump')) {
+      const t = Array.isArray(a.t) && a.t.every(Number.isInteger) ? a.t : null;
+      await doItem(a.slot, t, true);
+    } else if (a.k === 'p') await doPass();
+    else netBroken('知らない手が届きました');
+  }
+  // 対戦をやめる（試合の中の処理を止めて、盤を動かなくする）
+  function netQuit() {
+    runToken++; stopTimer(); cancelTargeting(); hideEvals();
+    if (NET && NET.claimT) clearTimeout(NET.claimT);
+    NET = null; busy = true; cur.style.display = 'none';
+    if (M && !M.over) M.over = true;
+  }
+  function netExit(kind) {
+    netQuit();
+    if (kind === 'again') { showTitle(); if (window.UraNet) window.UraNet.again(); } else { if (window.UraNet) window.UraNet.leave(); showTitle(); }
+  }
+  function netEndDialog(title, note) {
+    overlay(`<div class="dlg" style="text-align:center"><h2>${escapeHtml(title)}</h2>${note ? `<p>${escapeHtml(note)}</p>` : ''}
+      <div class="btns"><button class="btn" id="oNetAgain">部屋にもどる</button>${logButtonsHTML()}<button class="btn sub" id="oNetMenu">メニュー</button></div>${logBoxHTML()}</div>`, 'netEnd');
+    wireLog();
+    $('#oNetAgain').onclick = () => { hideOverlay(); showTitle(); if (window.UraNet) window.UraNet.again(); };
+    $('#oNetMenu').onclick = () => { hideOverlay(); if (window.UraNet) window.UraNet.leave(); showTitle(); };
+  }
+  function netBroken(why) {
+    if (!NET) return;
+    logLine(`   ずれを見つけたので止めた：${why}（${NET.n + 1}手目）`);
+    netQuit();
+    if (window.UraNet) window.UraNet.abort(why);
+    netEndDialog(why, '試合はここで終わりです。部屋にもどって、もう一度はじめてください。');
+  }
+  // 相手が抜けた・通信が切れたまま戻らない・相手の端末がずれを見つけた（net.js から）
+  function netPeerGone(text) {
+    if (!NET) return;
+    if (NET.done) { const d = $('#overlay .dlg'); if (d && !d.querySelector('.netGone')) d.insertAdjacentHTML('beforeend', `<p class="note netGone">${escapeHtml(text)}</p>`); return; }
+    logLine(`   ${text}`);
+    netQuit();
+    netEndDialog(text, '');
+  }
+  function netMenu() {
+    overlay(`<div class="dlg" style="text-align:center"><h2>あいことば対戦の途中です</h2><p>やめると、相手にも「退出しました」と伝わります。</p>
+      <div class="btns"><button class="btn" id="oNetBack">ゲームにもどる</button><button class="btn sub" id="oNetQuit">対戦をやめる</button></div></div>`, 'title');
+    $('#oNetBack').onclick = hideOverlay;
+    $('#oNetQuit').onclick = () => netExit('menu');
+  }
+  window.__uraNetApp = {
+    start: netStart, remote: netRemote, peerGone: netPeerGone, setup: netSetup, options: netOptions, setOpt: netSetOpt, cleanCfg: netCleanCfg,
+    openSettings: (back) => showSettings(back), get inMatch() { return !!(NET && M && !NET.done); } /* ラウンドの合間も試合中に数える */, get busyNet() { return NET ? { n: NET.n, idle: NET.idle, writing: NET.writing, queue: NET.queue.size } : null; }, hash: () => (M ? netHash() : ''),
+  };
+  /*}NET*/
 
   // 自動テスト用
   applyTheme();

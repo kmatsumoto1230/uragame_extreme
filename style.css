@@ -382,3 +382,21 @@ body.phoneLegend #legend .lghead button { padding: 4px 10px; font-size: 13px; }
    中央寄せした画面の上の端が画面の外に出てしまっていた。見える高さ (dvh) に収め、収まらないときは上から並べて重ね画面ごとスクロールできるようにする */
 #overlay { align-items: flex-start; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 10px 0; }
 #overlay .dlg { margin: auto; max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+/*NET{*/
+/* あいことば対戦 */
+#net { position: fixed; inset: 0; background: rgba(4,10,16,.78); display: none; align-items: flex-start; justify-content: center; z-index: 110; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 10px 0; }
+#net .dlg { margin: auto; width: min(560px, 94vw); box-sizing: border-box; max-height: none; }
+.netRow { display: flex; align-items: center; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
+.netRow label { min-width: 6.5em; font-size: 14px; }
+.netRow input[type="text"] { flex: 1; min-width: 8em; font-size: 16px; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.25); background: rgba(0,0,0,.25); color: inherit; }
+.netRow select { font-size: 15px; padding: 6px 8px; border-radius: 8px; }
+.netStatus { font-weight: 700; color: var(--gold); }
+.netPeer, .netLog { min-height: 1.2em; }
+.netPg { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+.netPg .pgl { font-size: 12px; opacity: .8; min-width: 100%; }
+.netSum { margin: 4px 0 0 1.2em; padding: 0; font-size: 13px; line-height: 1.6; }
+.mode.net { border-color: #80cbc4; }
+#netBanner { position: fixed; left: 50%; top: 6px; transform: translateX(-50%); z-index: 120; display: none; background: rgba(120,40,20,.95); color: #fff; padding: 6px 14px; border-radius: 12px; font-size: 13px; box-shadow: 0 4px 16px rgba(0,0,0,.5); max-width: 92vw; text-align: center; }
+:root[data-theme="light"] .netRow input[type="text"] { background: #fff; border-color: #b0bec5; }
+:root[data-theme="light"] #net { background: rgba(214,226,236,.78); }
+/*}NET*/
