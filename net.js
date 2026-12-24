@@ -11,7 +11,6 @@
   const $ = (id) => document.getElementById(id);
   const App = () => window.__uraNetApp;
   const cfgOk = () => { const c = window.URA_FIREBASE || {}; return !!(c.apiKey && c.databaseURL); };
-  const wantOnline = () => { try { return /(^|[?&])online(=|&|$)/.test(String(location.search).slice(1)); } catch (e) { return false; } };
 
   let fb = null, me = null, myAt = null, room = null, offs = [], offset = 0;
   let joining = false, joinGen = 0;
@@ -311,7 +310,7 @@
   }
 
   window.UraNet = {
-    available: () => (cfgOk() && wantOnline()) || !!window.__NET_MOCK__,
+    available: () => cfgOk() || !!window.__NET_MOCK__,   // 2026-12-24 に2台で確かめて公開（?online つきのアドレスもそのまま開ける）
     open: () => { build(); if (!room && !joining) freshView(); showPanel(); },
     again: () => { match = null; matchPeer = null; stopGrace(); showPanel(); if (host) buildOpts(); refresh(); },
     leave: () => { hidePanel(); resetAll(); },
